@@ -17,4 +17,6 @@ Generated outputs must record the code version, environment, data version, param
 Employer-facing evidence artifacts must also be listed in `portfolio/evidence-manifest.json`.
 CI verifies each artifact's exact SHA-256 digest, generating code version, linked report, and
 historical source-file hashes so that evidence changes require explicit review.
+Every JSON file under a covered results directory must be registered or carry a reviewed exclusion
+with a reason, reviewer, and review date; silent evidence gaps are not allowed.
 

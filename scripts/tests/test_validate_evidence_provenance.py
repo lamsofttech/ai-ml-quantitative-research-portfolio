@@ -38,6 +38,55 @@ class EvidenceProvenanceTests(unittest.TestCase):
         self.assertEqual(summary["projects"], 2)
         self.assertEqual(summary["source_hashes"], 14)
         self.assertEqual(summary["historical_sources"], 14)
+        self.assertEqual(summary["coverage_roots"], 2)
+        self.assertEqual(summary["discovered_json"], 5)
+        self.assertEqual(summary["excluded_json"], 0)
+
+    def test_unregistered_json_result_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = copy_fixture(root)
+            unregistered = root / "projects/01-numerical-methods/results/extra.json"
+            unregistered.write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unregistered JSON result files"):
+                MODULE.validate_evidence_manifest(manifest_path, root)
+
+    def test_reviewed_exclusion_allows_non_evidence_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = copy_fixture(root)
+            unregistered = root / "projects/01-numerical-methods/results/extra.json"
+            unregistered.write_text("{}", encoding="utf-8")
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["coverage"]["exclusions"] = [
+                {
+                    "path": "projects/01-numerical-methods/results/extra.json",
+                    "reason": "Test fixture metadata; not employer-facing evidence.",
+                    "reviewed_by": "test-reviewer",
+                    "reviewed_on": "2026-11-29"
+                }
+            ]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            summary = MODULE.validate_evidence_manifest(manifest_path, root)
+            self.assertEqual(summary["discovered_json"], 6)
+            self.assertEqual(summary["excluded_json"], 1)
+
+    def test_exclusion_requires_review_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = copy_fixture(root)
+            unregistered = root / "projects/01-numerical-methods/results/extra.json"
+            unregistered.write_text("{}", encoding="utf-8")
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["coverage"]["exclusions"] = [
+                {
+                    "path": "projects/01-numerical-methods/results/extra.json",
+                    "reason": "Test fixture metadata; not employer-facing evidence."
+                }
+            ]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "needs reviewed_by"):
+                MODULE.validate_evidence_manifest(manifest_path, root)
 
     def test_changed_artifact_bytes_fail(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -89,6 +138,8 @@ class EvidenceProvenanceTests(unittest.TestCase):
         self.assertIn("5 artifacts across 2 projects", result.stdout)
         self.assertIn("14 embedded source hashes", result.stdout)
         self.assertIn("14 historical source blobs", result.stdout)
+        self.assertIn("5 of 5 JSON result files registered", result.stdout)
+        self.assertIn("0 explicitly excluded", result.stdout)
 
 
 if __name__ == "__main__":

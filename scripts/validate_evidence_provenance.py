@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,6 +72,127 @@ def _git_file_at_commit(root: Path, code_version: str, source_path: str) -> byte
             f"Cannot read historical source {source_path} at {code_version}: {detail}"
         )
     return result.stdout
+
+
+def _require_reviewed_exclusion(entry: object, repository_root: Path) -> tuple[str, str]:
+    if not isinstance(entry, dict):
+        raise EvidenceProvenanceError("Each evidence exclusion must be an object")
+    raw_path = entry.get("path")
+    excluded_path = _resolve_repo_path(
+        repository_root, raw_path, "Evidence exclusion path"
+    )
+    if excluded_path.suffix.lower() != ".json":
+        raise EvidenceProvenanceError(
+            f"Evidence exclusion must identify a JSON file: {raw_path}"
+        )
+    reason = entry.get("reason")
+    reviewer = entry.get("reviewed_by")
+    reviewed_on = entry.get("reviewed_on")
+    if not isinstance(reason, str) or not reason.strip():
+        raise EvidenceProvenanceError(
+            f"Evidence exclusion needs a non-empty reason: {raw_path}"
+        )
+    if not isinstance(reviewer, str) or not reviewer.strip():
+        raise EvidenceProvenanceError(
+            f"Evidence exclusion needs reviewed_by: {raw_path}"
+        )
+    if not isinstance(reviewed_on, str):
+        raise EvidenceProvenanceError(
+            f"Evidence exclusion needs an ISO reviewed_on date: {raw_path}"
+        )
+    try:
+        date.fromisoformat(reviewed_on)
+    except ValueError as error:
+        raise EvidenceProvenanceError(
+            f"Evidence exclusion has an invalid reviewed_on date: {raw_path}"
+        ) from error
+    return excluded_path.relative_to(repository_root.resolve()).as_posix(), reviewer
+
+
+def _validate_manifest_coverage(
+    manifest: dict,
+    repository_root: Path,
+    registered_paths: set[str],
+    projects: set[str],
+) -> dict[str, int]:
+    coverage = manifest.get("coverage")
+    if not isinstance(coverage, dict):
+        raise EvidenceProvenanceError("Evidence manifest must contain coverage")
+    roots = coverage.get("roots")
+    if not isinstance(roots, list) or not roots:
+        raise EvidenceProvenanceError("Evidence coverage must contain roots")
+
+    root_paths: list[Path] = []
+    seen_roots: set[str] = set()
+    for root_entry in roots:
+        if not isinstance(root_entry, dict):
+            raise EvidenceProvenanceError("Each evidence coverage root must be an object")
+        project = root_entry.get("project")
+        if project not in projects:
+            raise EvidenceProvenanceError(
+                f"Evidence coverage root uses an unknown project: {project}"
+            )
+        root_path = _resolve_repo_path(
+            repository_root,
+            root_entry.get("path"),
+            f"Evidence coverage root for {project}",
+        )
+        relative_root = root_path.relative_to(repository_root.resolve()).as_posix()
+        if relative_root in seen_roots:
+            raise EvidenceProvenanceError(
+                f"Duplicate evidence coverage root: {relative_root}"
+            )
+        if not root_path.is_dir():
+            raise EvidenceProvenanceError(
+                f"Evidence coverage root does not exist: {relative_root}"
+            )
+        seen_roots.add(relative_root)
+        root_paths.append(root_path)
+
+    exclusions = coverage.get("exclusions")
+    if not isinstance(exclusions, list):
+        raise EvidenceProvenanceError("Evidence coverage exclusions must be a list")
+    excluded_paths: set[str] = set()
+    for exclusion in exclusions:
+        excluded_path, _ = _require_reviewed_exclusion(exclusion, repository_root)
+        if excluded_path in excluded_paths:
+            raise EvidenceProvenanceError(
+                f"Duplicate evidence exclusion path: {excluded_path}"
+            )
+        if excluded_path in registered_paths:
+            raise EvidenceProvenanceError(
+                f"Evidence path cannot be registered and excluded: {excluded_path}"
+            )
+        excluded_paths.add(excluded_path)
+
+    discovered_paths = {
+        path.relative_to(repository_root.resolve()).as_posix()
+        for root_path in root_paths
+        for path in root_path.rglob("*.json")
+        if path.is_file()
+    }
+    uncovered = discovered_paths - registered_paths - excluded_paths
+    if uncovered:
+        raise EvidenceProvenanceError(
+            f"Unregistered JSON result files: {sorted(uncovered)}"
+        )
+    stale_exclusions = excluded_paths - discovered_paths
+    if stale_exclusions:
+        raise EvidenceProvenanceError(
+            f"Evidence exclusions do not exist under coverage roots: "
+            f"{sorted(stale_exclusions)}"
+        )
+    outside_coverage = registered_paths - discovered_paths
+    if outside_coverage:
+        raise EvidenceProvenanceError(
+            f"Registered evidence files are outside coverage roots: "
+            f"{sorted(outside_coverage)}"
+        )
+    return {
+        "coverage_roots": len(root_paths),
+        "discovered_json": len(discovered_paths),
+        "excluded_json": len(excluded_paths),
+    }
 
 
 def validate_evidence_manifest(
@@ -206,11 +328,16 @@ def validate_evidence_manifest(
                     )
                 historical_source_count += 1
 
+    coverage_summary = _validate_manifest_coverage(
+        manifest, repository_root, seen_paths, projects
+    )
+
     return {
         "artifacts": len(entries),
         "projects": len(projects),
         "source_hashes": source_hash_count,
         "historical_sources": historical_source_count,
+        **coverage_summary,
     }
 
 
@@ -234,7 +361,9 @@ def main() -> int:
     print(
         "Evidence provenance valid: "
         f"{summary['artifacts']} artifacts across {summary['projects']} projects, "
-        f"{summary['source_hashes']} embedded source hashes checked"
+        f"{summary['source_hashes']} embedded source hashes checked, "
+        f"{summary['artifacts']} of {summary['discovered_json']} JSON result files "
+        f"registered, {summary['excluded_json']} explicitly excluded"
         + (
             f", {summary['historical_sources']} historical source blobs verified"
             if args.verify_git_sources

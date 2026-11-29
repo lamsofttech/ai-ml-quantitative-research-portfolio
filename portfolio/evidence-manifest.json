@@ -1,6 +1,19 @@
 {
   "schema_version": 1,
   "purpose": "Lock employer-facing evidence artifacts to reviewed bytes and generating code versions.",
+  "coverage": {
+    "roots": [
+      {
+        "project": "numerical-methods",
+        "path": "projects/01-numerical-methods/results"
+      },
+      {
+        "project": "monte-carlo-options",
+        "path": "projects/02-monte-carlo-option-pricing/results"
+      }
+    ],
+    "exclusions": []
+  },
   "artifacts": [
     {
       "id": "project01-stability",
