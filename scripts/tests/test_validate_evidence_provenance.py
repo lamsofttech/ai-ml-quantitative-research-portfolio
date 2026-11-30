@@ -36,6 +36,7 @@ class EvidenceProvenanceTests(unittest.TestCase):
         summary = MODULE.validate_evidence_manifest(verify_git_sources=True)
         self.assertEqual(summary["artifacts"], 5)
         self.assertEqual(summary["projects"], 2)
+        self.assertEqual(summary["report_hashes"], 5)
         self.assertEqual(summary["source_hashes"], 14)
         self.assertEqual(summary["historical_sources"], 14)
         self.assertEqual(summary["coverage_roots"], 2)
@@ -97,6 +98,25 @@ class EvidenceProvenanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 MODULE.validate_evidence_manifest(manifest, root)
 
+    def test_changed_report_bytes_fail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = copy_fixture(root)
+            report = root / "projects/01-numerical-methods/results/stability.md"
+            report.write_bytes(report.read_bytes() + b"\n")
+            with self.assertRaisesRegex(ValueError, "report SHA-256 mismatch"):
+                MODULE.validate_evidence_manifest(manifest, root)
+
+    def test_missing_report_digest_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = copy_fixture(root)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            del manifest["artifacts"][0]["report_sha256"]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "report_sha256 must be"):
+                MODULE.validate_evidence_manifest(manifest_path, root)
+
     def test_changed_manifest_code_version_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -136,6 +156,7 @@ class EvidenceProvenanceTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("5 artifacts across 2 projects", result.stdout)
+        self.assertIn("5 report hashes checked", result.stdout)
         self.assertIn("14 embedded source hashes", result.stdout)
         self.assertIn("14 historical source blobs", result.stdout)
         self.assertIn("5 of 5 JSON result files registered", result.stdout)

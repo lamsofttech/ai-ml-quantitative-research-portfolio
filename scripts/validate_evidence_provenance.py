@@ -211,6 +211,7 @@ def validate_evidence_manifest(
     seen_ids: set[str] = set()
     seen_paths: set[str] = set()
     projects: set[str] = set()
+    report_hash_count = 0
     source_hash_count = 0
     historical_source_count = 0
 
@@ -251,6 +252,17 @@ def validate_evidence_manifest(
             raise EvidenceProvenanceError(
                 f"Artifact {artifact_id} report does not exist: {entry.get('report')}"
             )
+
+        expected_report_hash = _require_digest(
+            entry.get("report_sha256"), 64, f"Artifact {artifact_id} report_sha256"
+        )
+        actual_report_hash = _sha256(report_path)
+        if actual_report_hash != expected_report_hash:
+            raise EvidenceProvenanceError(
+                f"Artifact {artifact_id} report SHA-256 mismatch: expected "
+                f"{expected_report_hash}, found {actual_report_hash}"
+            )
+        report_hash_count += 1
 
         expected_hash = _require_digest(
             entry.get("sha256"), 64, f"Artifact {artifact_id} sha256"
@@ -335,6 +347,7 @@ def validate_evidence_manifest(
     return {
         "artifacts": len(entries),
         "projects": len(projects),
+        "report_hashes": report_hash_count,
         "source_hashes": source_hash_count,
         "historical_sources": historical_source_count,
         **coverage_summary,
@@ -361,6 +374,7 @@ def main() -> int:
     print(
         "Evidence provenance valid: "
         f"{summary['artifacts']} artifacts across {summary['projects']} projects, "
+        f"{summary['report_hashes']} report hashes checked, "
         f"{summary['source_hashes']} embedded source hashes checked, "
         f"{summary['artifacts']} of {summary['discovered_json']} JSON result files "
         f"registered, {summary['excluded_json']} explicitly excluded"
