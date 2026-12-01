@@ -1,68 +1,73 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-11-30",
+  "updated_on": "2026-12-01",
   "vision_file": "docs/PORTFOLIO_VISION.md",
   "expected_graduation": "2028-05",
   "active_milestone": "Verify foundations and establish reproducible delivery for projects 01/02",
-  "next_task": "Register both employer-facing CASE_STUDY.md files with reviewed SHA-256 digests and mutation tests that detect unreviewed narrative changes, then recheck remote execution.",
+  "next_task": "Review and merge PR #17 when repository policy permits; preserve its tested commit if remote pre-step failures continue, then add a focused manifest-completeness mutation for a missing project case-study registration.",
   "projects": {
-    "numerical-methods": "foundation-implemented; 78 tests passed 2026-11-30; all three JSON results and linked reports are protected by numeric, cryptographic, historical-source and directory-completeness checks",
-    "monte-carlo-options": "implemented; 92 tests passed 2026-11-30; both JSON results and linked reports are protected by numeric, cryptographic, historical-source and directory-completeness checks",
+    "numerical-methods": "foundation-implemented; 78 tests passed 2026-12-01; all three JSON results, linked reports and the employer case study are protected by numeric, cryptographic, historical-source and directory-completeness checks on PR #17",
+    "monte-carlo-options": "implemented; 92 tests passed 2026-12-01; both JSON results, linked reports and the employer case study are protected by numeric, cryptographic, historical-source and directory-completeness checks on PR #17",
     "financial-forecasting": "planned",
     "credit-risk": "planned",
     "financial-nlp": "planned"
   },
   "github": {
-    "branch": "main",
+    "branch": "portfolio/case-study-digests-2026-12-01",
     "setup_status": "delivery contract established",
-    "last_implementation_commit": "59666aad46bfe17c4c630d37d94f92f9d5e60155",
-    "last_evidence_commit": "59666aad46bfe17c4c630d37d94f92f9d5e60155",
+    "last_implementation_commit": "516f7fc305a4bee137b9c973de8f36fee6f8620b",
+    "last_evidence_commit": "516f7fc305a4bee137b9c973de8f36fee6f8620b",
+    "pull_request": {
+      "number": 17,
+      "status": "open; implementation commit pushed, remote checks failed before steps",
+      "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/pull/17"
+    },
     "validation": {
       "local_python": "3.12.14",
       "tests_passed": 170,
-      "ruff": "scripts and projects 01/02 passed with ruff 0.16.6 on 2026-11-30",
-      "catalog": "12 regression tests passed 2026-11-30; valid CLI checked with normal and optimized Python",
+      "ruff": "scripts and projects 01/02 passed with ruff 0.16.6 on 2026-12-01",
+      "catalog": "12 regression tests passed 2026-12-01; valid CLI checked with normal and optimized Python",
       "bandit": {
         "low": 3,
         "medium": 0,
         "high": 0,
         "scope": "projects 01/02 production source, apps, portfolio Space and scripts; tests excluded",
-        "production_lines": 3044,
-        "checked_on": "2026-11-30",
+        "production_lines": 3099,
+        "checked_on": "2026-12-01",
         "note": "Configured medium/high scan passed; three low-confidence-high diagnostics concern the validator's no-shell Git subprocess"
       },
-      "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed with PyYAML 6.0.2 on 2026-11-30; repository has no scripts/*.sh files",
+      "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed with PyYAML 6.0.2 on 2026-12-01; repository has no scripts/*.sh files",
       "remote_runs": [
         {
-          "id": 46443027850,
+          "id": 46664765012,
           "name": "CI",
           "status": "completed",
           "conclusion": "failure; all nine jobs stopped with empty step arrays and no runner name",
-          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/46443027850"
+          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/46664765012"
         },
         {
-          "id": 46443027870,
+          "id": 46664765068,
           "name": "Security",
           "status": "completed",
           "conclusion": "failure; bandit job stopped with an empty step array and no runner name",
-          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/46443027870"
+          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/46664765068"
         }
       ],
       "limitations": [
-        "The 2026-11-30 implementation was validated from a full checkout at parent 8b05354: eleven focused provenance tests, all 40 repository validator tests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.14",
-        "All five evidence reports matched reviewed SHA-256 digests; mutation tests reject changed report bytes or a missing report digest",
-        "The original numerical experiments were not regenerated; Python 3.10/3.14, R, Docker and interactive simulation execution were not verified locally",
-        "Fresh Actions jobs again stopped before all steps on 2026-11-30; step arrays were empty and runner names blank, so no remote check result or precise platform cause is claimed"
+        "The 2026-12-01 implementation was validated from a full checkout at parent 852b06c: thirteen focused provenance tests, all 42 repository validator tests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.14",
+        "Both employer case studies matched reviewed SHA-256 digests; mutation tests reject changed case-study bytes or a missing digest",
+        "The original numerical experiments were not regenerated; Python 3.10/3.14, R, Docker and interactive simulation execution were not verified locally; Docker was unavailable",
+        "PR #17 Actions jobs again stopped before all steps on 2026-12-01; step fields and log URLs were null, so no remote check result or precise platform cause is claimed"
       ],
-      "math_tests_last_run_on": "2026-11-30",
+      "math_tests_last_run_on": "2026-12-01",
       "catalog_tests_passed": 12,
       "project01_tests_passed": 78,
-      "project01_tests_checked_on": "2026-11-30",
+      "project01_tests_checked_on": "2026-12-01",
       "project02_tests_passed": 92,
-      "project02_tests_checked_on": "2026-11-30",
-      "tests_passed_scope": "projects 01 and 02 together on Python 3.12.14 on 2026-11-30",
+      "project02_tests_checked_on": "2026-12-01",
+      "tests_passed_scope": "projects 01 and 02 together on Python 3.12.14 on 2026-12-01",
       "case_study_links": {
-        "checked_on": "2026-11-30",
+        "checked_on": "2026-12-01",
         "case_studies": 2,
         "links_checked": 20,
         "focused_tests_passed": 7,
@@ -72,7 +77,7 @@
         "scope": "project 01 and project 02 employer-facing case studies"
       },
       "case_study_evidence": {
-        "checked_on": "2026-11-30",
+        "checked_on": "2026-12-01",
         "project01_focused_tests_passed": 5,
         "project02_focused_tests_passed": 5,
         "combined_case_study_tests_passed": 17,
@@ -87,18 +92,19 @@
         "cli": "passed",
         "compileall": "passed",
         "ruff": "passed with ruff 0.16.6",
-        "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed locally with PyYAML 6.0.2 on 2026-11-30"
+        "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed locally with PyYAML 6.0.2 on 2026-12-01"
       },
       "evidence_provenance": {
-        "checked_on": "2026-11-30",
+        "checked_on": "2026-12-01",
         "manifest": "portfolio/evidence-manifest.json",
         "validator": "scripts/validate_evidence_provenance.py",
-        "focused_tests_passed": 11,
-        "repository_validator_tests_passed": 40,
+        "focused_tests_passed": 13,
+        "repository_validator_tests_passed": 42,
         "artifacts_checked": 5,
         "projects_checked": 2,
         "artifact_sha256_checked": 5,
         "report_sha256_checked": 5,
+        "case_study_sha256_checked": 2,
         "generating_commits_checked": 3,
         "embedded_source_hashes_checked": 14,
         "historical_source_blobs_verified": 14,
@@ -118,10 +124,10 @@
     "repo_id": "nyakslamo/ai-ml-quantitative-research-portfolio",
     "repo_type": "space",
     "source": "spaces/portfolio-hub",
-    "status": "Public Space page reported Running on Zero on 2026-11-30, and its iframe rendered the overview plus Neville, Monte Carlo and GPU demo controls. No control was executed. No Space or project source changed, and deployed revision, HF_TOKEN presence/validity, authenticated upload/build provenance and GitHub synchronization remain unverified.",
+    "status": "Public Space page reported Running on Zero on 2026-12-01, and its iframe rendered the overview plus Neville, Monte Carlo and GPU demo controls. No control was executed. No Space or project source changed, and deployed revision, HF_TOKEN presence/validity, authenticated upload/build provenance and GitHub synchronization remain unverified.",
     "workflow": ".github/workflows/publish-huggingface.yml",
     "publish_script": "scripts/publish_huggingface.py",
-    "runtime_checked_on": "2026-11-30",
+    "runtime_checked_on": "2026-12-01",
     "runtime_commit": "40efb957fa2f67f3100d16421a1ffc583fd1ebeb",
     "prepared_project02_pin": "3bfa3c1bd45bea79b8dd3ef72c55f13c699b8c3f",
     "prepared_project01_pin": "68a8c0618e99edf058ad34fd5f37edf45bf7c6e2",
@@ -130,23 +136,23 @@
   "learning": {
     "status": "assigned; understanding not yet demonstrated",
     "reading": [
-      "portfolio/evidence-manifest.json (report and report_sha256 fields)",
-      "scripts/validate_evidence_provenance.py (report digest verification)",
-      "scripts/tests/test_validate_evidence_provenance.py (changed and missing report-digest tests)"
+      "portfolio/evidence-manifest.json (case_studies section)",
+      "scripts/validate_evidence_provenance.py (_validate_case_studies)",
+      "scripts/tests/test_validate_evidence_provenance.py (changed and missing case-study digest tests)"
     ],
-    "question": "Why must the Markdown report have its own SHA-256 digest when the underlying JSON evidence already has one?"
+    "question": "If the numerical claims inside a case study are already checked, what additional risk does hashing the entire CASE_STUDY.md file prevent?"
   },
-  "latest_log": "portfolio/progress/2026-11-30.md",
+  "latest_log": "portfolio/progress/2026-12-01.md",
   "automation": {
     "id": "Automation_826d2e5b7734819180c3f3fc1c7b06c4",
     "schedule": "Daily around 08:00 America/Chicago; first run 2026-11-12",
-    "status": "continuing foundations milestone; GitHub commits available despite pre-step Actions blocker"
+    "status": "continuing foundations milestone; PR #17 open because direct main advancement was not permitted and Actions still stop before steps"
   },
   "weekly_review": {
     "baseline_on": "2026-11-12",
     "next_review_on": "2026-12-03",
-    "as_of": "2026-11-30",
-    "pacing": "On pace for the November-December foundations milestone: Projects 01/02 now have tested packages, machine-checked narratives, cryptographic provenance, complete JSON-result coverage and digest-protected evidence reports. Remote delivery verification remains behind plan because Actions jobs stop before their first step.",
+    "as_of": "2026-12-01",
+    "pacing": "On pace for the November-December foundations milestone: PR #17 completes local integrity coverage for Projects 01/02 artifacts, reports and employer case studies. Merge and remote delivery verification remain behind plan because Actions jobs stop before their first step.",
     "alignment": "Original five-project scope preserved. Work remains limited to validating projects 01/02 and strengthening reproducible delivery; forecasting, credit-risk ML and financial NLP remain planned.",
     "demonstrable_skills": [
       "seeded Monte Carlo experimental design and reproducible random streams",
@@ -158,14 +164,15 @@
       "cryptographic artifact integrity and historical Git source verification",
       "complete evidence-directory inventory with reviewed exclusion governance",
       "cryptographic integrity checks for employer-facing report interpretations",
+      "cryptographic integrity checks for employer-facing case studies",
       "mutation testing for stale, tampered or omitted research evidence",
       "evidence-linked technical communication and honest model-risk boundaries"
     ],
     "repeated_blockers": [
       "GitHub Actions jobs stop before executing steps, preventing Python matrix, Docker, provenance and security verification",
-      "Hugging Face authenticated publishing, build provenance and deployed-source synchronization remain unverified despite the public Space running on 2026-11-30"
+      "Hugging Face authenticated publishing, build provenance and deployed-source synchronization remain unverified despite the public Space running on 2026-12-01"
     ],
-    "next_week_focus": "Extend digest protection to the two employer-facing case studies, continue collecting precise pre-step Actions evidence, and verify Hugging Face source provenance when an authenticated path becomes observable."
+    "next_week_focus": "Get PR #17 reviewed and merged without bypassing policy, add a focused missing-registration mutation, continue collecting precise pre-step Actions evidence, and verify Hugging Face source provenance when an authenticated path becomes observable."
   },
   "research_baseline": {
     "file": "projects/02-monte-carlo-option-pricing/results/convergence.json",
@@ -279,20 +286,21 @@
     "evidence_type": "consistency validation of narrative against committed deterministic numerical artifacts; no forecasting, market or trading evidence"
   },
   "evidence_provenance": {
-    "status": "machine-checked with complete covered-directory inventory and report integrity",
-    "implementation_commit": "59666aad46bfe17c4c630d37d94f92f9d5e60155",
+    "status": "machine-checked with complete covered-directory, report and case-study integrity on PR #17",
+    "implementation_commit": "516f7fc305a4bee137b9c973de8f36fee6f8620b",
     "manifest": "portfolio/evidence-manifest.json",
     "validator": "scripts/validate_evidence_provenance.py",
     "tests": "scripts/tests/test_validate_evidence_provenance.py",
-    "scope": "five Project 01/02 employer-facing JSON artifacts and their five linked reports",
+    "scope": "five Project 01/02 employer-facing JSON artifacts, their five linked reports and two employer case studies",
     "guarantees": [
       "exact artifact bytes match reviewed SHA-256 digests",
       "all five linked report bytes match reviewed SHA-256 digests",
+      "both employer case-study bytes match reviewed SHA-256 digests",
       "embedded code_version values match the manifest",
       "all 14 embedded source hashes match source blobs at three historical generating commits",
       "all five JSON files under the two covered results roots are registered",
       "any future exclusion requires a path, reason, reviewer and ISO review date",
-      "report or artifact changes require an explicit manifest update and repository paths cannot escape the checkout"
+      "case-study, report or artifact changes require an explicit manifest update and repository paths cannot escape the checkout"
     ],
     "evidence_type": "integrity and provenance validation of existing deterministic or simulated research artifacts; no new market evidence"
   }
