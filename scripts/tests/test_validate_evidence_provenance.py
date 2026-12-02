@@ -28,6 +28,11 @@ def copy_fixture(destination: Path) -> Path:
             target = destination / entry[key]
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
+    for entry in manifest["case_studies"]:
+        source = ROOT / entry["path"]
+        target = destination / entry["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
     return copied_manifest
 
 
@@ -37,6 +42,7 @@ class EvidenceProvenanceTests(unittest.TestCase):
         self.assertEqual(summary["artifacts"], 5)
         self.assertEqual(summary["projects"], 2)
         self.assertEqual(summary["report_hashes"], 5)
+        self.assertEqual(summary["case_study_hashes"], 2)
         self.assertEqual(summary["source_hashes"], 14)
         self.assertEqual(summary["historical_sources"], 14)
         self.assertEqual(summary["coverage_roots"], 2)
@@ -117,6 +123,25 @@ class EvidenceProvenanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "report_sha256 must be"):
                 MODULE.validate_evidence_manifest(manifest_path, root)
 
+    def test_changed_case_study_bytes_fail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = copy_fixture(root)
+            case_study = root / "projects/01-numerical-methods/CASE_STUDY.md"
+            case_study.write_bytes(case_study.read_bytes() + b"\n")
+            with self.assertRaisesRegex(ValueError, "Case study.*SHA-256 mismatch"):
+                MODULE.validate_evidence_manifest(manifest, root)
+
+    def test_missing_case_study_digest_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = copy_fixture(root)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            del manifest["case_studies"][0]["sha256"]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Case study.*sha256 must be"):
+                MODULE.validate_evidence_manifest(manifest_path, root)
+
     def test_changed_manifest_code_version_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -157,6 +182,7 @@ class EvidenceProvenanceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("5 artifacts across 2 projects", result.stdout)
         self.assertIn("5 report hashes checked", result.stdout)
+        self.assertIn("2 case-study hashes checked", result.stdout)
         self.assertIn("14 embedded source hashes", result.stdout)
         self.assertIn("14 historical source blobs", result.stdout)
         self.assertIn("5 of 5 JSON result files registered", result.stdout)

@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Verify evidence artifact integrity and embedded provenance metadata."""
 
 import argparse
@@ -195,6 +196,62 @@ def _validate_manifest_coverage(
     }
 
 
+def _validate_case_studies(
+    manifest: dict, repository_root: Path, projects: set[str]
+) -> int:
+    entries = manifest.get("case_studies")
+    if not isinstance(entries, list) or not entries:
+        raise EvidenceProvenanceError("Evidence manifest must contain case_studies")
+
+    seen_projects: set[str] = set()
+    seen_paths: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise EvidenceProvenanceError("Each case-study manifest entry must be an object")
+        project = entry.get("project")
+        if project not in projects:
+            raise EvidenceProvenanceError(
+                f"Case study uses an unknown project: {project}"
+            )
+        if project in seen_projects:
+            raise EvidenceProvenanceError(f"Duplicate case study project: {project}")
+        seen_projects.add(project)
+
+        raw_path = entry.get("path")
+        case_study_path = _resolve_repo_path(
+            repository_root, raw_path, f"Case study for {project} path"
+        )
+        relative_path = case_study_path.relative_to(
+            repository_root.resolve()
+        ).as_posix()
+        if relative_path in seen_paths:
+            raise EvidenceProvenanceError(
+                f"Duplicate case study path: {relative_path}"
+            )
+        seen_paths.add(relative_path)
+        if not case_study_path.is_file():
+            raise EvidenceProvenanceError(
+                f"Case study for {project} does not exist: {raw_path}"
+            )
+
+        expected_hash = _require_digest(
+            entry.get("sha256"), 64, f"Case study for {project} sha256"
+        )
+        actual_hash = _sha256(case_study_path)
+        if actual_hash != expected_hash:
+            raise EvidenceProvenanceError(
+                f"Case study for {project} SHA-256 mismatch: expected "
+                f"{expected_hash}, found {actual_hash}"
+            )
+
+    missing_projects = projects - seen_projects
+    if missing_projects:
+        raise EvidenceProvenanceError(
+            f"Projects missing a registered case study: {sorted(missing_projects)}"
+        )
+    return len(entries)
+
+
 def validate_evidence_manifest(
     manifest_path: Path = DEFAULT_MANIFEST,
     repository_root: Path = ROOT,
@@ -343,6 +400,9 @@ def validate_evidence_manifest(
     coverage_summary = _validate_manifest_coverage(
         manifest, repository_root, seen_paths, projects
     )
+    case_study_hash_count = _validate_case_studies(
+        manifest, repository_root, projects
+    )
 
     return {
         "artifacts": len(entries),
@@ -350,6 +410,7 @@ def validate_evidence_manifest(
         "report_hashes": report_hash_count,
         "source_hashes": source_hash_count,
         "historical_sources": historical_source_count,
+        "case_study_hashes": case_study_hash_count,
         **coverage_summary,
     }
 
@@ -375,6 +436,7 @@ def main() -> int:
         "Evidence provenance valid: "
         f"{summary['artifacts']} artifacts across {summary['projects']} projects, "
         f"{summary['report_hashes']} report hashes checked, "
+        f"{summary['case_study_hashes']} case-study hashes checked, "
         f"{summary['source_hashes']} embedded source hashes checked, "
         f"{summary['artifacts']} of {summary['discovered_json']} JSON result files "
         f"registered, {summary['excluded_json']} explicitly excluded"

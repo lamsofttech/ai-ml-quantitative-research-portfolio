@@ -14,6 +14,18 @@
     ],
     "exclusions": []
   },
+  "case_studies": [
+    {
+      "project": "numerical-methods",
+      "path": "projects/01-numerical-methods/CASE_STUDY.md",
+      "sha256": "765acb266e347b64d446c12c2c7c50dd80c800ce15da9f2ef83d6133eabbcab7"
+    },
+    {
+      "project": "monte-carlo-options",
+      "path": "projects/02-monte-carlo-option-pricing/CASE_STUDY.md",
+      "sha256": "883aac55ee3c639ee3e9f681d7bfb1caa698b260a2da4f252bb4cf6f59011036"
+    }
+  ],
   "artifacts": [
     {
       "id": "project01-stability",
