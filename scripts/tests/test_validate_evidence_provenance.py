@@ -142,6 +142,18 @@ class EvidenceProvenanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Case study.*sha256 must be"):
                 MODULE.validate_evidence_manifest(manifest_path, root)
 
+    def test_missing_project_case_study_registration_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = copy_fixture(root)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["case_studies"] = manifest["case_studies"][:1]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(
+                ValueError, "Projects missing a registered case study"
+            ):
+                MODULE.validate_evidence_manifest(manifest_path, root)
+
     def test_changed_manifest_code_version_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
