@@ -154,6 +154,30 @@ class EvidenceProvenanceTests(unittest.TestCase):
             ):
                 MODULE.validate_evidence_manifest(manifest_path, root)
 
+    def test_duplicate_case_study_project_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = copy_fixture(root)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["case_studies"][1]["project"] = manifest["case_studies"][0][
+                "project"
+            ]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Duplicate case study project"):
+                MODULE.validate_evidence_manifest(manifest_path, root)
+
+    def test_duplicate_case_study_path_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = copy_fixture(root)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["case_studies"][1]["path"] = manifest["case_studies"][0][
+                "path"
+            ]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Duplicate case study path"):
+                MODULE.validate_evidence_manifest(manifest_path, root)
+
     def test_changed_manifest_code_version_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
