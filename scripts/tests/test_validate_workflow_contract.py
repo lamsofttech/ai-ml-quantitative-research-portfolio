@@ -1,0 +1,108 @@
+"""Mutation tests for the repository's CI and security workflow contract."""
+
+import copy
+import importlib.util
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "validate_workflow_contract.py"
+SPEC = importlib.util.spec_from_file_location("validate_workflow_contract", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class WorkflowContractTests(unittest.TestCase):
+    def setUp(self):
+        self.ci = yaml.safe_load(
+            (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        )
+        self.security = yaml.safe_load(
+            (ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8")
+        )
+
+    def test_repository_workflows_are_valid(self):
+        MODULE.validate_ci_workflow(self.ci)
+        MODULE.validate_security_workflow(self.security)
+
+    def test_missing_python_version_fails(self):
+        self.ci["jobs"]["python"]["strategy"]["matrix"]["python-version"].pop()
+        with self.assertRaisesRegex(ValueError, "Python 3.10, 3.12 and 3.14"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_missing_project_fails(self):
+        self.ci["jobs"]["python"]["strategy"]["matrix"]["project"].pop()
+        with self.assertRaisesRegex(ValueError, "Projects 01 and 02"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_provenance_without_git_verification_fails(self):
+        steps = self.ci["jobs"]["catalog"]["steps"]
+        provenance = next(step for step in steps if "provenance.py" in step.get("run", ""))
+        provenance["run"] = "python scripts/validate_evidence_provenance.py"
+        with self.assertRaisesRegex(ValueError, "--verify-git-sources"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_missing_docker_context_fails(self):
+        self.ci["jobs"]["docker"]["strategy"]["matrix"]["context"].pop()
+        with self.assertRaisesRegex(ValueError, "root and Project 02"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_docker_publish_substitution_fails(self):
+        steps = self.ci["jobs"]["docker"]["steps"]
+        build = next(step for step in steps if step.get("run", "").startswith("docker build"))
+        build["run"] = "docker push portfolio-validation:local"
+        with self.assertRaisesRegex(ValueError, "docker build"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_missing_bandit_path_fails(self):
+        security = copy.deepcopy(self.security)
+        scan = next(
+            step for step in security["jobs"]["bandit"]["steps"]
+            if "python -m bandit" in step.get("run", "")
+        )
+        scan["run"] = scan["run"].replace("spaces/portfolio-hub ", "")
+        with self.assertRaisesRegex(ValueError, "production Projects 01/02"):
+            MODULE.validate_security_workflow(security)
+
+    def test_lower_bandit_threshold_fails(self):
+        scan = next(
+            step for step in self.security["jobs"]["bandit"]["steps"]
+            if "python -m bandit" in step.get("run", "")
+        )
+        scan["run"] = scan["run"].replace("severity-level medium", "severity-level high")
+        with self.assertRaisesRegex(ValueError, "medium severity"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_cli_valid_in_normal_and_optimized_python(self):
+        for flags in ([], ["-O"]):
+            result = subprocess.run(
+                [sys.executable, *flags, str(SCRIPT)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Workflow contract valid", result.stdout)
+
+    def test_cli_rejects_malformed_workflow_without_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ci_path = Path(directory) / "ci.yml"
+            ci_path.write_text("jobs: [", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "--ci", str(ci_path)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Workflow contract validation failed", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

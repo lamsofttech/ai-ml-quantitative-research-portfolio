@@ -1,0 +1,197 @@
+"""Validate the repository's CI and security workflow contract."""
+
+import argparse
+import shlex
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+PYTHON_VERSIONS = {"3.10", "3.12", "3.14"}
+PROJECTS = {
+    "projects/01-numerical-methods",
+    "projects/02-monte-carlo-option-pricing",
+}
+DOCKER_CONTEXTS = {".", "projects/02-monte-carlo-option-pricing"}
+BANDIT_PATHS = [
+    "projects/01-numerical-methods/src",
+    "projects/02-monte-carlo-option-pricing/src",
+    "projects/01-numerical-methods/app.py",
+    "projects/02-monte-carlo-option-pricing/app",
+    "spaces/portfolio-hub",
+    "scripts",
+]
+
+
+class WorkflowContractError(ValueError):
+    """A workflow no longer provides a required portfolio check."""
+
+
+def _mapping(value: object, label: str) -> dict:
+    if not isinstance(value, dict):
+        raise WorkflowContractError(f"{label} must be a mapping")
+    return value
+
+
+def _steps(job: dict, label: str) -> list[dict]:
+    steps = job.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise WorkflowContractError(f"{label}.steps must be a non-empty list")
+    if any(not isinstance(step, dict) for step in steps):
+        raise WorkflowContractError(f"{label}.steps must contain mappings")
+    return steps
+
+
+def _commands(steps: list[dict]) -> list[str]:
+    return [" ".join(run.split()) for step in steps if isinstance(run := step.get("run"), str)]
+
+
+def _require_command(commands: list[str], expected: str, label: str) -> None:
+    if expected not in commands:
+        raise WorkflowContractError(f"{label} must run: {expected}")
+
+
+def _require_action(steps: list[dict], expected: str, label: str) -> dict:
+    for step in steps:
+        if step.get("uses") == expected:
+            return step
+    raise WorkflowContractError(f"{label} must use {expected}")
+
+
+def _require_read_only_permissions(workflow: dict, label: str) -> None:
+    permissions = _mapping(workflow.get("permissions"), f"{label}.permissions")
+    if permissions != {"contents": "read"}:
+        raise WorkflowContractError(f"{label}.permissions must be contents: read")
+
+
+def validate_ci_workflow(workflow: object) -> None:
+    """Raise WorkflowContractError when required CI coverage is missing."""
+    workflow = _mapping(workflow, "CI workflow")
+    _require_read_only_permissions(workflow, "CI workflow")
+    jobs = _mapping(workflow.get("jobs"), "CI workflow.jobs")
+
+    catalog = _mapping(jobs.get("catalog"), "CI workflow.jobs.catalog")
+    catalog_steps = _steps(catalog, "CI workflow.jobs.catalog")
+    checkout = _require_action(catalog_steps, "actions/checkout@v4", "catalog job")
+    checkout_with = _mapping(checkout.get("with"), "catalog checkout.with")
+    if checkout_with.get("fetch-depth") != 0:
+        raise WorkflowContractError("catalog checkout must use fetch-depth: 0")
+    setup = _require_action(catalog_steps, "actions/setup-python@v5", "catalog job")
+    if _mapping(setup.get("with"), "catalog setup-python.with").get("python-version") != "3.12":
+        raise WorkflowContractError("catalog job must use Python 3.12")
+    catalog_commands = _commands(catalog_steps)
+    for command in (
+        "python -m pip install -r requirements-dev.txt",
+        "python scripts/validate_catalog.py",
+        "python -O scripts/validate_catalog.py",
+        "python scripts/validate_case_study_links.py",
+        "python scripts/validate_case_study_evidence.py",
+        "python scripts/validate_evidence_provenance.py --verify-git-sources",
+        "python scripts/validate_workflow_contract.py",
+        "python -m unittest discover -s scripts/tests -v",
+        "python -m ruff check scripts",
+    ):
+        _require_command(catalog_commands, command, "catalog job")
+
+    python_job = _mapping(jobs.get("python"), "CI workflow.jobs.python")
+    strategy = _mapping(python_job.get("strategy"), "python job.strategy")
+    if strategy.get("fail-fast") is not False:
+        raise WorkflowContractError("python job.strategy.fail-fast must be false")
+    matrix = _mapping(strategy.get("matrix"), "python job.strategy.matrix")
+    if set(matrix.get("python-version", [])) != PYTHON_VERSIONS:
+        raise WorkflowContractError("python matrix must cover Python 3.10, 3.12 and 3.14")
+    if set(matrix.get("project", [])) != PROJECTS:
+        raise WorkflowContractError("python matrix must cover Projects 01 and 02 independently")
+    python_steps = _steps(python_job, "CI workflow.jobs.python")
+    _require_action(python_steps, "actions/checkout@v4", "python job")
+    python_setup = _require_action(python_steps, "actions/setup-python@v5", "python job")
+    if _mapping(python_setup.get("with"), "python setup-python.with").get(
+        "python-version"
+    ) != "${{ matrix.python-version }}":
+        raise WorkflowContractError("python job must install each matrix Python version")
+    python_commands = _commands(python_steps)
+    for command in (
+        'python -m pip install -e "${{ matrix.project }}[dev]" -r requirements-dev.txt',
+        'python -m ruff check "${{ matrix.project }}"',
+        'python -m pytest "${{ matrix.project }}/tests"',
+    ):
+        _require_command(python_commands, command, "python job")
+
+    docker_job = _mapping(jobs.get("docker"), "CI workflow.jobs.docker")
+    docker_strategy = _mapping(docker_job.get("strategy"), "docker job.strategy")
+    if docker_strategy.get("fail-fast") is not False:
+        raise WorkflowContractError("docker job.strategy.fail-fast must be false")
+    docker_matrix = _mapping(docker_strategy.get("matrix"), "docker job.strategy.matrix")
+    if set(docker_matrix.get("context", [])) != DOCKER_CONTEXTS:
+        raise WorkflowContractError("docker matrix must cover the root and Project 02 contexts")
+    docker_steps = _steps(docker_job, "CI workflow.jobs.docker")
+    _require_action(docker_steps, "actions/checkout@v4", "docker job")
+    _require_command(
+        _commands(docker_steps),
+        'docker build --tag portfolio-validation:local "${{ matrix.context }}"',
+        "docker job",
+    )
+
+
+def validate_security_workflow(workflow: object) -> None:
+    """Raise WorkflowContractError when required Bandit coverage is missing."""
+    workflow = _mapping(workflow, "Security workflow")
+    _require_read_only_permissions(workflow, "Security workflow")
+    jobs = _mapping(workflow.get("jobs"), "Security workflow.jobs")
+    bandit = _mapping(jobs.get("bandit"), "Security workflow.jobs.bandit")
+    steps = _steps(bandit, "Security workflow.jobs.bandit")
+    _require_action(steps, "actions/checkout@v4", "bandit job")
+    setup = _require_action(steps, "actions/setup-python@v5", "bandit job")
+    if _mapping(setup.get("with"), "bandit setup-python.with").get("python-version") != "3.12":
+        raise WorkflowContractError("bandit job must use Python 3.12")
+    commands = _commands(steps)
+    _require_command(commands, "python -m pip install bandit==1.9.4", "bandit job")
+    scans = [command for command in commands if command.startswith("python -m bandit ")]
+    if len(scans) != 1:
+        raise WorkflowContractError("bandit job must contain exactly one Bandit scan")
+    expected_scan = [
+        "python",
+        "-m",
+        "bandit",
+        "-r",
+        *BANDIT_PATHS,
+        "--exclude",
+        "scripts/tests",
+        "--severity-level",
+        "medium",
+    ]
+    if shlex.split(scans[0]) != expected_scan:
+        raise WorkflowContractError(
+            "bandit scan must cover production Projects 01/02, apps, Space and scripts; "
+            "exclude scripts/tests; and fail at medium severity"
+        )
+
+
+def _load_yaml(path: Path) -> object:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ci", type=Path, default=ROOT / ".github/workflows/ci.yml")
+    parser.add_argument(
+        "--security", type=Path, default=ROOT / ".github/workflows/security.yml"
+    )
+    args = parser.parse_args()
+    try:
+        validate_ci_workflow(_load_yaml(args.ci))
+        validate_security_workflow(_load_yaml(args.security))
+    except (OSError, UnicodeError, yaml.YAMLError, ValueError) as error:
+        print(f"Workflow contract validation failed: {error}", file=sys.stderr)
+        return 2
+    print(
+        "Workflow contract valid: 3 Python versions, 2 projects, "
+        "2 Docker contexts, provenance and Bandit production scope"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
