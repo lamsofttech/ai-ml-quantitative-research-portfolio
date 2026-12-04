@@ -77,6 +77,10 @@ def _require_blocking_gate(job: dict, step: dict, label: str) -> None:
         raise WorkflowContractError(f"{label} job must remain a blocking gate")
     if step.get("continue-on-error") not in (None, False):
         raise WorkflowContractError(f"{label} step must remain a blocking gate")
+    if job.get("if") not in (None, True):
+        raise WorkflowContractError(f"{label} job must not be conditionally disabled")
+    if step.get("if") not in (None, True):
+        raise WorkflowContractError(f"{label} step must not be conditionally disabled")
 
 
 def validate_ci_workflow(workflow: object) -> None:

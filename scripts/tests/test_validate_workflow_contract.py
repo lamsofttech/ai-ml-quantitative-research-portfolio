@@ -106,6 +106,20 @@ class WorkflowContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "job must remain a blocking gate"):
             MODULE.validate_security_workflow(self.security)
 
+    def test_bandit_step_cannot_be_conditionally_disabled(self):
+        scan = next(
+            step for step in self.security["jobs"]["bandit"]["steps"]
+            if "python -m bandit" in step.get("run", "")
+        )
+        scan["if"] = "${{ false }}"
+        with self.assertRaisesRegex(ValueError, "step must not be conditionally disabled"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_bandit_job_cannot_be_conditionally_disabled(self):
+        self.security["jobs"]["bandit"]["if"] = "${{ false }}"
+        with self.assertRaisesRegex(ValueError, "job must not be conditionally disabled"):
+            MODULE.validate_security_workflow(self.security)
+
     def test_cli_valid_in_normal_and_optimized_python(self):
         for flags in ([], ["-O"]):
             result = subprocess.run(
