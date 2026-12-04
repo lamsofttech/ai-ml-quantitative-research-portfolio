@@ -54,6 +54,34 @@ class WorkflowContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "--verify-git-sources"):
             MODULE.validate_ci_workflow(self.ci)
 
+    def test_python_test_step_cannot_suppress_failures(self):
+        test = next(
+            step for step in self.ci["jobs"]["python"]["steps"]
+            if "pytest" in step.get("run", "")
+        )
+        test["continue-on-error"] = True
+        with self.assertRaisesRegex(ValueError, "step must remain a blocking gate"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_python_test_step_cannot_be_conditionally_disabled(self):
+        test = next(
+            step for step in self.ci["jobs"]["python"]["steps"]
+            if "pytest" in step.get("run", "")
+        )
+        test["if"] = "${{ matrix.python-version != '3.14' }}"
+        with self.assertRaisesRegex(ValueError, "step must not be conditionally disabled"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_python_job_cannot_suppress_failures(self):
+        self.ci["jobs"]["python"]["continue-on-error"] = True
+        with self.assertRaisesRegex(ValueError, "job must remain a blocking gate"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_python_job_cannot_be_conditionally_disabled(self):
+        self.ci["jobs"]["python"]["if"] = "${{ matrix.python-version != '3.14' }}"
+        with self.assertRaisesRegex(ValueError, "job must not be conditionally disabled"):
+            MODULE.validate_ci_workflow(self.ci)
+
     def test_missing_docker_context_fails(self):
         self.ci["jobs"]["docker"]["strategy"]["matrix"]["context"].pop()
         with self.assertRaisesRegex(ValueError, "root and Project 02"):

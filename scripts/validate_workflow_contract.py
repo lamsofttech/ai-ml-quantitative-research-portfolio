@@ -44,18 +44,19 @@ def _steps(job: dict, label: str) -> list[dict]:
     return steps
 
 
-def _commands(steps: list[dict]) -> list[str]:
-    return [" ".join(run.split()) for step in steps if isinstance(run := step.get("run"), str)]
+def _require_command(steps: list[dict], expected: str, label: str, job: dict) -> dict:
+    for step in steps:
+        run = step.get("run")
+        if isinstance(run, str) and " ".join(run.split()) == expected:
+            _require_blocking_gate(job, step, label)
+            return step
+    raise WorkflowContractError(f"{label} must run: {expected}")
 
 
-def _require_command(commands: list[str], expected: str, label: str) -> None:
-    if expected not in commands:
-        raise WorkflowContractError(f"{label} must run: {expected}")
-
-
-def _require_action(steps: list[dict], expected: str, label: str) -> dict:
+def _require_action(steps: list[dict], expected: str, label: str, job: dict) -> dict:
     for step in steps:
         if step.get("uses") == expected:
+            _require_blocking_gate(job, step, label)
             return step
     raise WorkflowContractError(f"{label} must use {expected}")
 
@@ -91,14 +92,13 @@ def validate_ci_workflow(workflow: object) -> None:
 
     catalog = _mapping(jobs.get("catalog"), "CI workflow.jobs.catalog")
     catalog_steps = _steps(catalog, "CI workflow.jobs.catalog")
-    checkout = _require_action(catalog_steps, "actions/checkout@v4", "catalog job")
+    checkout = _require_action(catalog_steps, "actions/checkout@v4", "catalog job", catalog)
     checkout_with = _mapping(checkout.get("with"), "catalog checkout.with")
     if checkout_with.get("fetch-depth") != 0:
         raise WorkflowContractError("catalog checkout must use fetch-depth: 0")
-    setup = _require_action(catalog_steps, "actions/setup-python@v5", "catalog job")
+    setup = _require_action(catalog_steps, "actions/setup-python@v5", "catalog job", catalog)
     if _mapping(setup.get("with"), "catalog setup-python.with").get("python-version") != "3.12":
         raise WorkflowContractError("catalog job must use Python 3.12")
-    catalog_commands = _commands(catalog_steps)
     for command in (
         "python -m pip install -r requirements-dev.txt",
         "python scripts/validate_catalog.py",
@@ -110,7 +110,7 @@ def validate_ci_workflow(workflow: object) -> None:
         "python -m unittest discover -s scripts/tests -v",
         "python -m ruff check scripts",
     ):
-        _require_command(catalog_commands, command, "catalog job")
+        _require_command(catalog_steps, command, "catalog job", catalog)
 
     python_job = _mapping(jobs.get("python"), "CI workflow.jobs.python")
     strategy = _mapping(python_job.get("strategy"), "python job.strategy")
@@ -123,19 +123,20 @@ def validate_ci_workflow(workflow: object) -> None:
     if set(matrix.get("project", [])) != PROJECTS:
         raise WorkflowContractError("python matrix must cover Projects 01 and 02 independently")
     python_steps = _steps(python_job, "CI workflow.jobs.python")
-    _require_action(python_steps, "actions/checkout@v4", "python job")
-    python_setup = _require_action(python_steps, "actions/setup-python@v5", "python job")
+    _require_action(python_steps, "actions/checkout@v4", "python job", python_job)
+    python_setup = _require_action(
+        python_steps, "actions/setup-python@v5", "python job", python_job
+    )
     if _mapping(python_setup.get("with"), "python setup-python.with").get(
         "python-version"
     ) != "${{ matrix.python-version }}":
         raise WorkflowContractError("python job must install each matrix Python version")
-    python_commands = _commands(python_steps)
     for command in (
         'python -m pip install -e "${{ matrix.project }}[dev]" -r requirements-dev.txt',
         'python -m ruff check "${{ matrix.project }}"',
         'python -m pytest "${{ matrix.project }}/tests"',
     ):
-        _require_command(python_commands, command, "python job")
+        _require_command(python_steps, command, "python job", python_job)
 
     docker_job = _mapping(jobs.get("docker"), "CI workflow.jobs.docker")
     docker_strategy = _mapping(docker_job.get("strategy"), "docker job.strategy")
@@ -146,11 +147,12 @@ def validate_ci_workflow(workflow: object) -> None:
     if set(docker_matrix.get("context", [])) != DOCKER_CONTEXTS:
         raise WorkflowContractError("docker matrix must cover the root and Project 02 contexts")
     docker_steps = _steps(docker_job, "CI workflow.jobs.docker")
-    _require_action(docker_steps, "actions/checkout@v4", "docker job")
+    _require_action(docker_steps, "actions/checkout@v4", "docker job", docker_job)
     _require_command(
-        _commands(docker_steps),
+        docker_steps,
         'docker build --tag portfolio-validation:local "${{ matrix.context }}"',
         "docker job",
+        docker_job,
     )
 
 
@@ -161,12 +163,11 @@ def validate_security_workflow(workflow: object) -> None:
     jobs = _mapping(workflow.get("jobs"), "Security workflow.jobs")
     bandit = _mapping(jobs.get("bandit"), "Security workflow.jobs.bandit")
     steps = _steps(bandit, "Security workflow.jobs.bandit")
-    _require_action(steps, "actions/checkout@v4", "bandit job")
-    setup = _require_action(steps, "actions/setup-python@v5", "bandit job")
+    _require_action(steps, "actions/checkout@v4", "bandit job", bandit)
+    setup = _require_action(steps, "actions/setup-python@v5", "bandit job", bandit)
     if _mapping(setup.get("with"), "bandit setup-python.with").get("python-version") != "3.12":
         raise WorkflowContractError("bandit job must use Python 3.12")
-    commands = _commands(steps)
-    _require_command(commands, "python -m pip install bandit==1.9.4", "bandit job")
+    _require_command(steps, "python -m pip install bandit==1.9.4", "bandit job", bandit)
     scan_steps = [
         step
         for step in steps
