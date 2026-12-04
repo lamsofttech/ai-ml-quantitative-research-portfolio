@@ -1,74 +1,73 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-12-03",
+  "updated_on": "2026-12-04",
   "vision_file": "docs/PORTFOLIO_VISION.md",
   "expected_graduation": "2028-05",
   "active_milestone": "Verify foundations and establish reproducible delivery for projects 01/02",
-  "next_task": "Review and merge PR #19 without bypassing policy, then add a static workflow-contract validator that proves ci.yml and security.yml retain the required project, provenance, Python-matrix, Docker and Bandit checks even while hosted Actions cannot start jobs.",
+  "next_task": "Review and merge PR #20 without bypassing policy, then add focused trigger-contract mutations for main-branch push, pull request, manual dispatch and the weekly Security schedule while continuing read-only diagnosis of the pre-step Actions blocker.",
   "projects": {
-    "numerical-methods": "foundation-implemented; 78 tests passed 2026-12-03; all three JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source and completeness checks; PR #19 tests duplicate-project and duplicate-path rejection",
-    "monte-carlo-options": "implemented; 92 tests passed 2026-12-03; both JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source and completeness checks; PR #19 tests duplicate-project and duplicate-path rejection",
+    "numerical-methods": "foundation-implemented; 78 tests passed 2026-12-04; all three JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; PR #20 protects its Python-matrix test command",
+    "monte-carlo-options": "implemented; 92 tests passed 2026-12-04; both JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; PR #20 protects its Python-matrix test and Docker commands",
     "financial-forecasting": "planned",
     "credit-risk": "planned",
     "financial-nlp": "planned"
   },
   "github": {
-    "branch": "portfolio/case-study-duplicate-guards-2026-12-03",
-    "setup_status": "PR #18 merged through the normal review path at 7a5da0cf7469c61d714a0bd44073f885c8935874",
-    "last_implementation_commit": "b0dcd8195ee3d9c4c247bd213cb769626078ba88",
-    "last_evidence_commit": "b0dcd8195ee3d9c4c247bd213cb769626078ba88",
+    "branch": "portfolio/workflow-contract-2026-12-04",
+    "setup_status": "PR #19 merged through the normal protected path at f250183159d43f0fb6e8dbf1fbdb4c5dcf236cc7",
+    "last_implementation_commit": "3ab99348b631190c89fba0901cbee90322831244",
+    "last_evidence_commit": "3ab99348b631190c89fba0901cbee90322831244",
     "pull_request": {
-      "number": 19,
-      "status": "open; duplicate-registration mutations pushed, remote checks failed before steps",
-      "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/pull/19"
+      "number": 20,
+      "status": "open and mergeable; workflow-contract implementation pushed, remote checks failed before steps",
+      "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/pull/20"
     },
     "validation": {
       "local_python": "3.12.16",
       "tests_passed": 170,
-      "ruff": "scripts and projects 01/02 passed with ruff 0.16.6 on 2026-12-03",
-      "catalog": "12 regression tests passed 2026-12-03; valid CLI checked with normal and optimized Python",
+      "ruff": "scripts and projects 01/02 passed with ruff 0.16.6 on 2026-12-04",
+      "catalog": "12 regression tests passed 2026-12-04; valid CLI checked with normal and optimized Python",
       "bandit": {
         "low": 3,
         "medium": 0,
         "high": 0,
         "scope": "projects 01/02 production source, apps, portfolio Space and scripts; tests excluded",
-        "production_lines": 3099,
-        "checked_on": "2026-12-03",
+        "production_lines": 3265,
+        "checked_on": "2026-12-04",
         "note": "Configured medium/high scan passed; three low-confidence-high diagnostics concern the validator's no-shell Git subprocess"
       },
-      "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed with PyYAML 6.0.2 on 2026-12-03; repository has no scripts/*.sh files",
+      "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed with PyYAML 6.0.2 on 2026-12-04; the new workflow-contract CLI also passed",
       "remote_runs": [
         {
-          "id": 47123404340,
+          "id": 47356313029,
           "name": "CI",
           "status": "completed",
           "conclusion": "failure; all nine jobs stopped with empty step arrays and no runner name",
-          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/47123404340"
+          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/47356313029"
         },
         {
-          "id": 47123404413,
+          "id": 47356312661,
           "name": "Security",
           "status": "completed",
           "conclusion": "failure; bandit job stopped with an empty step array and no runner name",
-          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/47123404413"
+          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/47356312661"
         }
       ],
       "limitations": [
-        "The 2026-12-03 implementation was validated from a full checkout at parent 7a5da0c: sixteen focused provenance tests, all 45 repository validator tests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.16",
-        "Two new mutations separately prove duplicate case-study project ids and duplicate case-study file paths are rejected",
-        "The original numerical experiments were not regenerated; Python 3.10/3.14, R, Docker and interactive simulation execution were not verified locally; Docker was unavailable",
-        "The recorded Ruff scope (scripts and Projects 01/02) passed; an exploratory broader scan also found one pre-existing BLE001 broad-exception diagnostic in spaces/portfolio-hub/app.py, which this test-only change did not modify",
-        "PR #19 Actions jobs again stopped before all steps on 2026-12-03; step fields and log URLs were null, so no remote check result or precise platform cause is claimed; the connected GitHub read endpoint does not expose repository Actions permission settings"
+        "The 2026-12-04 implementation was validated from a full checkout at parent f250183: ten focused workflow-contract tests, all 55 repository validator tests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.16",
+        "Static validation proves required workflow configuration is present; it does not prove GitHub allocated a runner or executed any command",
+        "The original numerical experiments were not regenerated; Python 3.10/3.14, R, Docker and interactive simulation execution were not verified locally; Docker and Rscript were unavailable",
+        "PR #20 implementation-head Actions jobs again stopped before all steps on 2026-12-04; step fields and log URLs were null, so no remote check result or precise platform cause is claimed"
       ],
-      "math_tests_last_run_on": "2026-12-03",
+      "math_tests_last_run_on": "2026-12-04",
       "catalog_tests_passed": 12,
       "project01_tests_passed": 78,
-      "project01_tests_checked_on": "2026-12-03",
+      "project01_tests_checked_on": "2026-12-04",
       "project02_tests_passed": 92,
-      "project02_tests_checked_on": "2026-12-03",
-      "tests_passed_scope": "projects 01 and 02 together on Python 3.12.16 on 2026-12-03",
+      "project02_tests_checked_on": "2026-12-04",
+      "tests_passed_scope": "projects 01 and 02 together on Python 3.12.16 on 2026-12-04",
       "case_study_links": {
-        "checked_on": "2026-12-03",
+        "checked_on": "2026-12-04",
         "case_studies": 2,
         "links_checked": 20,
         "focused_tests_passed": 7,
@@ -78,7 +77,7 @@
         "scope": "project 01 and project 02 employer-facing case studies"
       },
       "case_study_evidence": {
-        "checked_on": "2026-12-03",
+        "checked_on": "2026-12-04",
         "project01_focused_tests_passed": 5,
         "project02_focused_tests_passed": 5,
         "combined_case_study_tests_passed": 17,
@@ -93,14 +92,14 @@
         "cli": "passed",
         "compileall": "passed",
         "ruff": "passed with ruff 0.16.6",
-        "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed locally with PyYAML 6.0.2 on 2026-12-03"
+        "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed locally with PyYAML 6.0.2 on 2026-12-04"
       },
       "evidence_provenance": {
-        "checked_on": "2026-12-03",
+        "checked_on": "2026-12-04",
         "manifest": "portfolio/evidence-manifest.json",
         "validator": "scripts/validate_evidence_provenance.py",
         "focused_tests_passed": 16,
-        "repository_validator_tests_passed": 45,
+        "repository_validator_tests_passed": 55,
         "artifacts_checked": 5,
         "projects_checked": 2,
         "artifact_sha256_checked": 5,
@@ -117,7 +116,21 @@
         "cli": "passed with --verify-git-sources",
         "compileall": "passed",
         "ruff": "passed with ruff 0.16.6",
-        "ci": "existing catalog job runs the validator with full Git history"
+        "ci": "catalog job runs the provenance validator with full Git history; PR #20 adds static protection for that command"
+      },
+      "workflow_contract": {
+        "checked_on": "2026-12-04",
+        "validator": "scripts/validate_workflow_contract.py",
+        "tests": "scripts/tests/test_validate_workflow_contract.py",
+        "focused_tests_passed": 10,
+        "python_versions": ["3.10", "3.12", "3.14"],
+        "projects": 2,
+        "docker_contexts": 2,
+        "provenance_git_verification": true,
+        "bandit_version": "1.9.4",
+        "bandit_threshold": "medium",
+        "cli": "passed with normal and optimized Python",
+        "limitation": "static configuration evidence only; no hosted runner execution"
       }
     }
   },
@@ -125,10 +138,10 @@
     "repo_id": "nyakslamo/ai-ml-quantitative-research-portfolio",
     "repo_type": "space",
     "source": "spaces/portfolio-hub",
-    "status": "Public Space page reported Running on Zero on 2026-12-03, and its iframe rendered the overview plus Neville, Monte Carlo and GPU demo controls. No control was executed. No Space or project source changed, and deployed revision, HF_TOKEN presence/validity, authenticated upload/build provenance and GitHub synchronization remain unverified.",
+    "status": "Public Space page reported Running on Zero on 2026-12-04, and its iframe rendered the five-project overview plus Neville, Monte Carlo and GPU demo controls. No control was executed. No Space or project source changed, and deployed revision, HF_TOKEN presence/validity, authenticated upload/build provenance and GitHub synchronization remain unverified.",
     "workflow": ".github/workflows/publish-huggingface.yml",
     "publish_script": "scripts/publish_huggingface.py",
-    "runtime_checked_on": "2026-12-03",
+    "runtime_checked_on": "2026-12-04",
     "runtime_commit": "40efb957fa2f67f3100d16421a1ffc583fd1ebeb",
     "prepared_project02_pin": "3bfa3c1bd45bea79b8dd3ef72c55f13c699b8c3f",
     "prepared_project01_pin": "68a8c0618e99edf058ad34fd5f37edf45bf7c6e2",
@@ -137,23 +150,23 @@
   "learning": {
     "status": "assigned; understanding not yet demonstrated",
     "reading": [
-      "scripts/tests/test_validate_evidence_provenance.py (duplicate project and duplicate path tests)",
-      "scripts/validate_evidence_provenance.py (_validate_case_studies seen_projects and seen_paths checks)",
-      "portfolio/evidence-manifest.json (project and path fields in case_studies)"
+      "scripts/validate_workflow_contract.py (validate_ci_workflow and validate_security_workflow)",
+      "scripts/tests/test_validate_workflow_contract.py (the ten mutation and CLI tests)",
+      ".github/workflows/ci.yml and .github/workflows/security.yml (the protected commands)"
     ],
-    "question": "What different mistake is caught by a duplicate project-id check versus a duplicate file-path check in the case-study manifest?"
+    "question": "Why can the workflow-contract validator prove that required commands are configured but not prove that GitHub actually ran them?"
   },
-  "latest_log": "portfolio/progress/2026-12-03.md",
+  "latest_log": "portfolio/progress/2026-12-04.md",
   "automation": {
     "id": "Automation_826d2e5b7734819180c3f3fc1c7b06c4",
     "schedule": "Daily around 08:00 America/Chicago; first run 2026-11-12",
-    "status": "continuing foundations milestone; PR #18 merged normally, PR #19 open, and Actions still stop before steps"
+    "status": "continuing foundations milestone; PR #19 merged normally, PR #20 open, and Actions still stop before steps"
   },
   "weekly_review": {
     "baseline_on": "2026-11-12",
     "next_review_on": "2026-12-10",
-    "as_of": "2026-12-03",
-    "pacing": "On pace for the November-December foundations milestone locally: PRs #17/#18 are merged and PR #19 completes direct mutation coverage for missing and duplicate Project 01/02 case-study registrations. Remote CI/security and authenticated deployment verification remain behind plan.",
+    "as_of": "2026-12-04",
+    "pacing": "On pace for the November-December foundations milestone locally: PRs #17-#19 are merged and PR #20 adds executable static evidence for the restored CI/security contract. Remote runner execution and authenticated deployment verification remain behind plan.",
     "alignment": "Original five-project scope preserved. Work remains limited to validating projects 01/02 and strengthening reproducible delivery; forecasting, credit-risk ML and financial NLP remain planned.",
     "demonstrable_skills": [
       "seeded Monte Carlo experimental design and reproducible random streams",
@@ -168,14 +181,15 @@
       "cryptographic integrity checks for employer-facing case studies",
       "manifest completeness mutation testing across multiple projects",
       "semantic uniqueness testing for project identities and evidence paths",
+      "static CI/security contract validation with mutation tests",
       "mutation testing for stale, tampered or omitted research evidence",
       "evidence-linked technical communication and honest model-risk boundaries"
     ],
     "repeated_blockers": [
       "GitHub Actions jobs stop before executing steps, preventing Python matrix, Docker, provenance and security verification",
-      "Hugging Face authenticated publishing, build provenance and deployed-source synchronization remain unverified despite the public Space running on 2026-12-03"
+      "Hugging Face authenticated publishing, build provenance and deployed-source synchronization remain unverified despite the public Space running on 2026-12-04"
     ],
-    "next_week_focus": "Merge PR #19 without bypassing policy; add a static CI/security workflow-contract validator as independent evidence while hosted jobs cannot start; continue collecting exact Actions metadata; and verify Hugging Face source provenance when an authenticated path becomes observable. The January 2027 forecasting start remains unchanged."
+    "next_week_focus": "Merge PR #20 without bypassing policy; add trigger-contract mutation coverage; continue collecting exact Actions metadata; and verify Hugging Face source provenance when an authenticated path becomes observable. The January 2027 forecasting start remains unchanged."
   },
   "research_baseline": {
     "file": "projects/02-monte-carlo-option-pricing/results/convergence.json",
@@ -289,7 +303,7 @@
     "evidence_type": "consistency validation of narrative against committed deterministic numerical artifacts; no forecasting, market or trading evidence"
   },
   "evidence_provenance": {
-    "status": "machine-checked with complete covered-directory, report and case-study integrity; missing-project mutation merged through PR #18; duplicate project/path mutations on PR #19",
+    "status": "machine-checked with complete covered-directory, report and case-study integrity; missing-project mutation merged through PR #18; duplicate project/path mutations merged through PR #19",
     "implementation_commit": "516f7fc305a4bee137b9c973de8f36fee6f8620b",
     "completeness_test_commit": "549061a6e4aa6545b8a457a9743a3052abe4991c",
     "uniqueness_test_commit": "b0dcd8195ee3d9c4c247bd213cb769626078ba88",
