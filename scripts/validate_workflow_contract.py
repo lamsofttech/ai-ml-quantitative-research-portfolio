@@ -66,6 +66,19 @@ def _require_read_only_permissions(workflow: dict, label: str) -> None:
         raise WorkflowContractError(f"{label}.permissions must be contents: read")
 
 
+def _reject_matrix_exclusions(matrix: dict, label: str) -> None:
+    exclusions = matrix.get("exclude")
+    if exclusions not in (None, []):
+        raise WorkflowContractError(f"{label} must not exclude required combinations")
+
+
+def _require_blocking_gate(job: dict, step: dict, label: str) -> None:
+    if job.get("continue-on-error") not in (None, False):
+        raise WorkflowContractError(f"{label} job must remain a blocking gate")
+    if step.get("continue-on-error") not in (None, False):
+        raise WorkflowContractError(f"{label} step must remain a blocking gate")
+
+
 def validate_ci_workflow(workflow: object) -> None:
     """Raise WorkflowContractError when required CI coverage is missing."""
     workflow = _mapping(workflow, "CI workflow")
@@ -100,6 +113,7 @@ def validate_ci_workflow(workflow: object) -> None:
     if strategy.get("fail-fast") is not False:
         raise WorkflowContractError("python job.strategy.fail-fast must be false")
     matrix = _mapping(strategy.get("matrix"), "python job.strategy.matrix")
+    _reject_matrix_exclusions(matrix, "python matrix")
     if set(matrix.get("python-version", [])) != PYTHON_VERSIONS:
         raise WorkflowContractError("python matrix must cover Python 3.10, 3.12 and 3.14")
     if set(matrix.get("project", [])) != PROJECTS:
@@ -124,6 +138,7 @@ def validate_ci_workflow(workflow: object) -> None:
     if docker_strategy.get("fail-fast") is not False:
         raise WorkflowContractError("docker job.strategy.fail-fast must be false")
     docker_matrix = _mapping(docker_strategy.get("matrix"), "docker job.strategy.matrix")
+    _reject_matrix_exclusions(docker_matrix, "docker matrix")
     if set(docker_matrix.get("context", [])) != DOCKER_CONTEXTS:
         raise WorkflowContractError("docker matrix must cover the root and Project 02 contexts")
     docker_steps = _steps(docker_job, "CI workflow.jobs.docker")
@@ -148,9 +163,17 @@ def validate_security_workflow(workflow: object) -> None:
         raise WorkflowContractError("bandit job must use Python 3.12")
     commands = _commands(steps)
     _require_command(commands, "python -m pip install bandit==1.9.4", "bandit job")
-    scans = [command for command in commands if command.startswith("python -m bandit ")]
-    if len(scans) != 1:
+    scan_steps = [
+        step
+        for step in steps
+        if isinstance(step.get("run"), str)
+        and " ".join(step["run"].split()).startswith("python -m bandit ")
+    ]
+    if len(scan_steps) != 1:
         raise WorkflowContractError("bandit job must contain exactly one Bandit scan")
+    scan_step = scan_steps[0]
+    _require_blocking_gate(bandit, scan_step, "bandit scan")
+    scan = " ".join(scan_step["run"].split())
     expected_scan = [
         "python",
         "-m",
@@ -162,7 +185,7 @@ def validate_security_workflow(workflow: object) -> None:
         "--severity-level",
         "medium",
     ]
-    if shlex.split(scans[0]) != expected_scan:
+    if shlex.split(scan) != expected_scan:
         raise WorkflowContractError(
             "bandit scan must cover production Projects 01/02, apps, Space and scripts; "
             "exclude scripts/tests; and fail at medium severity"

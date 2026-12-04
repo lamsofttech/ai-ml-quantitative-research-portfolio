@@ -40,6 +40,13 @@ class WorkflowContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Projects 01 and 02"):
             MODULE.validate_ci_workflow(self.ci)
 
+    def test_python_matrix_exclusion_fails(self):
+        self.ci["jobs"]["python"]["strategy"]["matrix"]["exclude"] = [
+            {"python-version": "3.14"}
+        ]
+        with self.assertRaisesRegex(ValueError, "python matrix must not exclude"):
+            MODULE.validate_ci_workflow(self.ci)
+
     def test_provenance_without_git_verification_fails(self):
         steps = self.ci["jobs"]["catalog"]["steps"]
         provenance = next(step for step in steps if "provenance.py" in step.get("run", ""))
@@ -50,6 +57,13 @@ class WorkflowContractTests(unittest.TestCase):
     def test_missing_docker_context_fails(self):
         self.ci["jobs"]["docker"]["strategy"]["matrix"]["context"].pop()
         with self.assertRaisesRegex(ValueError, "root and Project 02"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_docker_matrix_exclusion_fails(self):
+        self.ci["jobs"]["docker"]["strategy"]["matrix"]["exclude"] = [
+            {"context": "projects/02-monte-carlo-option-pricing"}
+        ]
+        with self.assertRaisesRegex(ValueError, "docker matrix must not exclude"):
             MODULE.validate_ci_workflow(self.ci)
 
     def test_docker_publish_substitution_fails(self):
@@ -76,6 +90,20 @@ class WorkflowContractTests(unittest.TestCase):
         )
         scan["run"] = scan["run"].replace("severity-level medium", "severity-level high")
         with self.assertRaisesRegex(ValueError, "medium severity"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_bandit_step_cannot_suppress_failures(self):
+        scan = next(
+            step for step in self.security["jobs"]["bandit"]["steps"]
+            if "python -m bandit" in step.get("run", "")
+        )
+        scan["continue-on-error"] = True
+        with self.assertRaisesRegex(ValueError, "step must remain a blocking gate"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_bandit_job_cannot_suppress_failures(self):
+        self.security["jobs"]["bandit"]["continue-on-error"] = True
+        with self.assertRaisesRegex(ValueError, "job must remain a blocking gate"):
             MODULE.validate_security_workflow(self.security)
 
     def test_cli_valid_in_normal_and_optimized_python(self):
