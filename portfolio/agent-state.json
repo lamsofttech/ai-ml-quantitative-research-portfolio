@@ -15,11 +15,11 @@
   "github": {
     "branch": "portfolio/workflow-contract-2026-12-04",
     "setup_status": "PR #19 merged through the normal protected path at f250183159d43f0fb6e8dbf1fbdb4c5dcf236cc7",
-    "last_implementation_commit": "c185b3e709a9591f116a034c09d42a3e55a524d3",
-    "last_evidence_commit": "c185b3e709a9591f116a034c09d42a3e55a524d3",
+    "last_implementation_commit": "980157a68030df3a6253266f4e9c242c6cb30daf",
+    "last_evidence_commit": "980157a68030df3a6253266f4e9c242c6cb30daf",
     "pull_request": {
       "number": 20,
-      "status": "open and mergeable; two review findings addressed at c185b3e; awaiting re-review, remote checks failed before steps",
+      "status": "open and mergeable; all three review findings addressed through 980157a; awaiting final re-review, remote checks failed before steps",
       "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/pull/20"
     },
     "validation": {
@@ -32,7 +32,7 @@
         "medium": 0,
         "high": 0,
         "scope": "projects 01/02 production source, apps, portfolio Space and scripts; tests excluded",
-        "production_lines": 3284,
+        "production_lines": 3288,
         "checked_on": "2026-12-04",
         "note": "Configured medium/high scan passed; three low-confidence-high diagnostics concern the validator's no-shell Git subprocess"
       },
@@ -54,7 +54,7 @@
         }
       ],
       "limitations": [
-        "The 2026-12-04 implementation was validated from a full checkout at parent f250183: fourteen focused workflow-contract tests, all 59 repository validator tests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.16",
+        "The 2026-12-04 implementation was validated from a full checkout at parent f250183: sixteen focused workflow-contract tests, all 61 repository validator tests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.16",
         "Static validation proves required workflow configuration is present; it does not prove GitHub allocated a runner or executed any command",
         "The original numerical experiments were not regenerated; Python 3.10/3.14, R, Docker and interactive simulation execution were not verified locally; Docker and Rscript were unavailable",
         "PR #20 implementation-head Actions jobs again stopped before all steps on 2026-12-04; step fields and log URLs were null, so no remote check result or precise platform cause is claimed"
@@ -99,7 +99,7 @@
         "manifest": "portfolio/evidence-manifest.json",
         "validator": "scripts/validate_evidence_provenance.py",
         "focused_tests_passed": 16,
-        "repository_validator_tests_passed": 59,
+        "repository_validator_tests_passed": 61,
         "artifacts_checked": 5,
         "projects_checked": 2,
         "artifact_sha256_checked": 5,
@@ -122,7 +122,7 @@
         "checked_on": "2026-12-04",
         "validator": "scripts/validate_workflow_contract.py",
         "tests": "scripts/tests/test_validate_workflow_contract.py",
-        "focused_tests_passed": 14,
+        "focused_tests_passed": 16,
         "python_versions": ["3.10", "3.12", "3.14"],
         "projects": 2,
         "docker_contexts": 2,
@@ -130,7 +130,7 @@
         "bandit_version": "1.9.4",
         "bandit_threshold": "medium",
         "cli": "passed with normal and optimized Python",
-        "review_hardening": "matrix exclusions rejected for Python and Docker; Bandit continue-on-error rejected at job and step levels",
+        "review_hardening": "matrix exclusions rejected for Python and Docker; Bandit continue-on-error and conditional disabling rejected at job and step levels",
         "limitation": "static configuration evidence only; no hosted runner execution"
       }
     }
@@ -152,7 +152,7 @@
     "status": "assigned; understanding not yet demonstrated",
     "reading": [
       "scripts/validate_workflow_contract.py (validate_ci_workflow and validate_security_workflow)",
-      "scripts/tests/test_validate_workflow_contract.py (the fourteen mutation and CLI tests)",
+      "scripts/tests/test_validate_workflow_contract.py (the sixteen mutation and CLI tests)",
       ".github/workflows/ci.yml and .github/workflows/security.yml (the protected commands)"
     ],
     "question": "Why can the workflow-contract validator prove that required commands are configured but not prove that GitHub actually ran them?"
@@ -183,7 +183,7 @@
       "manifest completeness mutation testing across multiple projects",
       "semantic uniqueness testing for project identities and evidence paths",
       "static CI/security contract validation with mutation tests",
-      "effective matrix and blocking-gate review hardening",
+      "effective matrix and non-bypassable security-gate review hardening",
       "mutation testing for stale, tampered or omitted research evidence",
       "evidence-linked technical communication and honest model-risk boundaries"
     ],
