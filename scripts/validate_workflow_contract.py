@@ -23,6 +23,7 @@ BANDIT_PATHS = [
     "spaces/portfolio-hub",
     "scripts",
 ]
+WEEKLY_SECURITY_CRON = "23 14 * * 1"
 
 
 class WorkflowContractError(ValueError):
@@ -67,6 +68,29 @@ def _require_read_only_permissions(workflow: dict, label: str) -> None:
         raise WorkflowContractError(f"{label}.permissions must be contents: read")
 
 
+def _require_triggers(workflow: dict, label: str, *, weekly_security: bool = False) -> None:
+    # PyYAML follows YAML 1.1 and loads the unquoted key `on` as boolean True.
+    triggers = _mapping(workflow.get("on", workflow.get(True)), f"{label}.on")
+    expected_names = {"push", "pull_request", "workflow_dispatch"}
+    if weekly_security:
+        expected_names.add("schedule")
+    if set(triggers) != expected_names:
+        raise WorkflowContractError(
+            f"{label} must trigger on main pushes, pull requests and manual dispatch"
+            + (" plus the weekly Security schedule" if weekly_security else "")
+        )
+    push = _mapping(triggers.get("push"), f"{label}.on.push")
+    if push != {"branches": ["main"]}:
+        raise WorkflowContractError(f"{label} push trigger must cover only the main branch")
+    for trigger in ("pull_request", "workflow_dispatch"):
+        if triggers.get(trigger) not in (None, {}):
+            raise WorkflowContractError(f"{label} {trigger} trigger must be unrestricted")
+    if weekly_security and triggers.get("schedule") != [{"cron": WEEKLY_SECURITY_CRON}]:
+        raise WorkflowContractError(
+            f"{label} schedule must retain weekly cron {WEEKLY_SECURITY_CRON}"
+        )
+
+
 def _reject_matrix_exclusions(matrix: dict, label: str) -> None:
     exclusions = matrix.get("exclude")
     if exclusions not in (None, []):
@@ -87,6 +111,7 @@ def _require_blocking_gate(job: dict, step: dict, label: str) -> None:
 def validate_ci_workflow(workflow: object) -> None:
     """Raise WorkflowContractError when required CI coverage is missing."""
     workflow = _mapping(workflow, "CI workflow")
+    _require_triggers(workflow, "CI workflow")
     _require_read_only_permissions(workflow, "CI workflow")
     jobs = _mapping(workflow.get("jobs"), "CI workflow.jobs")
 
@@ -159,6 +184,7 @@ def validate_ci_workflow(workflow: object) -> None:
 def validate_security_workflow(workflow: object) -> None:
     """Raise WorkflowContractError when required Bandit coverage is missing."""
     workflow = _mapping(workflow, "Security workflow")
+    _require_triggers(workflow, "Security workflow", weekly_security=True)
     _require_read_only_permissions(workflow, "Security workflow")
     jobs = _mapping(workflow.get("jobs"), "Security workflow.jobs")
     bandit = _mapping(jobs.get("bandit"), "Security workflow.jobs.bandit")
@@ -215,8 +241,8 @@ def main() -> int:
         print(f"Workflow contract validation failed: {error}", file=sys.stderr)
         return 2
     print(
-        "Workflow contract valid: 3 Python versions, 2 projects, "
-        "2 Docker contexts, provenance and Bandit production scope"
+        "Workflow contract valid: main/PR/manual triggers, weekly Security schedule, "
+        "3 Python versions, 2 projects, 2 Docker contexts, provenance and Bandit scope"
     )
     return 0
 

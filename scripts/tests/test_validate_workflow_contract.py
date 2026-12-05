@@ -30,6 +30,26 @@ class WorkflowContractTests(unittest.TestCase):
         MODULE.validate_ci_workflow(self.ci)
         MODULE.validate_security_workflow(self.security)
 
+    def test_main_push_trigger_is_required(self):
+        self.ci[True]["push"]["branches"] = ["develop"]
+        with self.assertRaisesRegex(ValueError, "push trigger must cover only the main"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_pull_request_trigger_is_required(self):
+        del self.ci[True]["pull_request"]
+        with self.assertRaisesRegex(ValueError, "must trigger on main pushes"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_manual_dispatch_trigger_is_required(self):
+        del self.ci[True]["workflow_dispatch"]
+        with self.assertRaisesRegex(ValueError, "must trigger on main pushes"):
+            MODULE.validate_ci_workflow(self.ci)
+
+    def test_weekly_security_schedule_is_required(self):
+        self.security[True]["schedule"] = [{"cron": "23 14 * * *"}]
+        with self.assertRaisesRegex(ValueError, "schedule must retain weekly cron"):
+            MODULE.validate_security_workflow(self.security)
+
     def test_missing_python_version_fails(self):
         self.ci["jobs"]["python"]["strategy"]["matrix"]["python-version"].pop()
         with self.assertRaisesRegex(ValueError, "Python 3.10, 3.12 and 3.14"):
