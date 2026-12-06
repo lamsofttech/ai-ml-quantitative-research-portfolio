@@ -1,4 +1,4 @@
-"""Validate the repository's CI and security workflow contract."""
+"""Validate the repository's CI, security and deployment workflow contracts."""
 
 import argparse
 import shlex
@@ -24,6 +24,26 @@ BANDIT_PATHS = [
     "scripts",
 ]
 WEEKLY_SECURITY_CRON = "23 14 * * 1"
+PUBLISH_PATHS = [
+    "spaces/portfolio-hub/**",
+    "scripts/publish_huggingface.py",
+    ".github/workflows/publish-huggingface.yml",
+]
+EXPECTED_HF_ENV_VALUE = "${{ secrets.HF_TOKEN }}"
+PUBLISH_INSTALL_COMMAND = (
+    'python -m pip install -e "projects/01-numerical-methods[dev]" '
+    '-e "projects/02-monte-carlo-option-pricing[dev]" "huggingface_hub>=0.36,<2"'
+)
+PUBLISH_VALIDATE_COMMAND = (
+    "python -m pytest projects/01-numerical-methods/tests "
+    "projects/02-monte-carlo-option-pricing/tests "
+    "python -m compileall -q spaces/portfolio-hub scripts/publish_huggingface.py"
+)
+PUBLISH_CREDENTIAL_COMMAND = (
+    'if [ -z "$HF_TOKEN" ]; then '
+    'echo "::error::Add the HF_TOKEN repository Actions secret with write access to '
+    'the portfolio Space." exit 1 fi'
+)
 
 
 class WorkflowContractError(ValueError):
@@ -89,6 +109,33 @@ def _require_triggers(workflow: dict, label: str, *, weekly_security: bool = Fal
         raise WorkflowContractError(
             f"{label} schedule must retain weekly cron {WEEKLY_SECURITY_CRON}"
         )
+
+
+def _require_publish_triggers(workflow: dict) -> None:
+    label = "Hugging Face publish workflow"
+    triggers = _mapping(workflow.get("on", workflow.get(True)), f"{label}.on")
+    if set(triggers) != {"push", "workflow_dispatch"}:
+        raise WorkflowContractError(
+            f"{label} must trigger only on scoped main pushes and manual dispatch"
+        )
+    push = _mapping(triggers.get("push"), f"{label}.on.push")
+    if push.get("branches") != ["main"] or push.get("paths") != PUBLISH_PATHS:
+        raise WorkflowContractError(
+            f"{label} push trigger must cover only main and the three deployment paths"
+        )
+    if set(push) != {"branches", "paths"}:
+        raise WorkflowContractError(f"{label} push trigger must not add other filters")
+    if triggers.get("workflow_dispatch") not in (None, {}):
+        raise WorkflowContractError(f"{label} workflow_dispatch trigger must be unrestricted")
+
+
+def _named_step(steps: list[dict], name: str, label: str, job: dict) -> tuple[int, dict]:
+    matches = [(index, step) for index, step in enumerate(steps) if step.get("name") == name]
+    if len(matches) != 1:
+        raise WorkflowContractError(f"{label} must contain exactly one step named {name!r}")
+    index, step = matches[0]
+    _require_blocking_gate(job, step, label)
+    return index, step
 
 
 def _reject_matrix_exclusions(matrix: dict, label: str) -> None:
@@ -223,6 +270,99 @@ def validate_security_workflow(workflow: object) -> None:
         )
 
 
+def validate_publish_workflow(workflow: object) -> None:
+    """Raise WorkflowContractError when safe Hugging Face publishing drifts."""
+    label = "Hugging Face publish workflow"
+    workflow = _mapping(workflow, label)
+    _require_publish_triggers(workflow)
+    _require_read_only_permissions(workflow, label)
+    concurrency = _mapping(workflow.get("concurrency"), f"{label}.concurrency")
+    if concurrency != {
+        "group": "huggingface-portfolio-publish",
+        "cancel-in-progress": False,
+    }:
+        raise WorkflowContractError(
+            f"{label} must serialize deployments without cancelling one in progress"
+        )
+    if "HF_TOKEN" in _mapping(workflow.get("env", {}), f"{label}.env"):
+        raise WorkflowContractError(f"{label} must not expose HF_TOKEN at workflow scope")
+
+    jobs = _mapping(workflow.get("jobs"), f"{label}.jobs")
+    if set(jobs) != {"publish"}:
+        raise WorkflowContractError(f"{label} must contain exactly one publish job")
+    publish = _mapping(jobs.get("publish"), f"{label}.jobs.publish")
+    if "permissions" in publish:
+        raise WorkflowContractError(
+            f"{label} publish job must inherit read-only workflow permissions"
+        )
+    if publish.get("runs-on") != "ubuntu-latest":
+        raise WorkflowContractError(f"{label} publish job must run on ubuntu-latest")
+    if publish.get("timeout-minutes") != 20:
+        raise WorkflowContractError(f"{label} publish job must retain its 20-minute timeout")
+    if "HF_TOKEN" in _mapping(publish.get("env", {}), f"{label}.jobs.publish.env"):
+        raise WorkflowContractError(f"{label} must not expose HF_TOKEN at job scope")
+
+    steps = _steps(publish, f"{label}.jobs.publish")
+    checkout = _require_action(steps, "actions/checkout@v4", "publish job", publish)
+    setup = _require_action(steps, "actions/setup-python@v5", "publish job", publish)
+    if _mapping(setup.get("with"), "publish setup-python.with").get(
+        "python-version"
+    ) != "3.11":
+        raise WorkflowContractError(f"{label} publish job must use Python 3.11")
+
+    credential_index, credential = _named_step(
+        steps, "Check deployment credential", "publish credential check", publish
+    )
+    install_index, install = _named_step(
+        steps, "Install project validation tools", "publish install", publish
+    )
+    validate_index, validate = _named_step(
+        steps, "Validate project packages and Space syntax", "publish validation", publish
+    )
+    upload_index, upload = _named_step(
+        steps, "Publish Space source", "publish upload", publish
+    )
+    if not (
+        steps.index(checkout)
+        < steps.index(setup)
+        < credential_index
+        < install_index
+        < validate_index
+        < upload_index
+    ):
+        raise WorkflowContractError(
+            f"{label} must check credentials and validate both projects before upload"
+        )
+
+    for step, step_label in ((credential, "credential check"), (upload, "upload")):
+        if _mapping(step.get("env"), f"publish {step_label}.env") != {
+            "HF_TOKEN": EXPECTED_HF_ENV_VALUE
+        }:
+            raise WorkflowContractError(
+                f"publish {step_label} must receive only HF_TOKEN from repository secrets"
+            )
+    token_steps = [
+        step
+        for step in steps
+        if "HF_TOKEN" in _mapping(step.get("env", {}), "publish step.env")
+    ]
+    if token_steps != [credential, upload]:
+        raise WorkflowContractError(
+            f"{label} must expose HF_TOKEN only to the credential and upload steps"
+        )
+
+    expected_commands = (
+        (credential, PUBLISH_CREDENTIAL_COMMAND, "publish credential check"),
+        (install, PUBLISH_INSTALL_COMMAND, "publish install"),
+        (validate, PUBLISH_VALIDATE_COMMAND, "publish validation"),
+        (upload, "python scripts/publish_huggingface.py", "publish upload"),
+    )
+    for step, expected, step_label in expected_commands:
+        command = step.get("run")
+        if not isinstance(command, str) or " ".join(command.split()) != expected:
+            raise WorkflowContractError(f"{step_label} must run: {expected}")
+
+
 def _load_yaml(path: Path) -> object:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
@@ -233,16 +373,23 @@ def main() -> int:
     parser.add_argument(
         "--security", type=Path, default=ROOT / ".github/workflows/security.yml"
     )
+    parser.add_argument(
+        "--publish",
+        type=Path,
+        default=ROOT / ".github/workflows/publish-huggingface.yml",
+    )
     args = parser.parse_args()
     try:
         validate_ci_workflow(_load_yaml(args.ci))
         validate_security_workflow(_load_yaml(args.security))
+        validate_publish_workflow(_load_yaml(args.publish))
     except (OSError, UnicodeError, yaml.YAMLError, ValueError) as error:
         print(f"Workflow contract validation failed: {error}", file=sys.stderr)
         return 2
     print(
-        "Workflow contract valid: main/PR/manual triggers, weekly Security schedule, "
-        "3 Python versions, 2 projects, 2 Docker contexts, provenance and Bandit scope"
+        "Workflow contract valid: CI/Security triggers, weekly Security schedule, "
+        "3 Python versions, 2 projects, 2 Docker contexts, provenance, Bandit and "
+        "scoped Hugging Face publishing"
     )
     return 0
 
