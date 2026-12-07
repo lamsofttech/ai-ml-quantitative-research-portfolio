@@ -1,4 +1,4 @@
-"""Mutation tests for the repository's CI and security workflow contract."""
+"""Mutation tests for the repository's CI, security and publish workflows."""
 
 import copy
 import importlib.util
@@ -25,10 +25,67 @@ class WorkflowContractTests(unittest.TestCase):
         self.security = yaml.safe_load(
             (ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8")
         )
+        self.publish = yaml.safe_load(
+            (ROOT / ".github/workflows/publish-huggingface.yml").read_text(
+                encoding="utf-8"
+            )
+        )
 
     def test_repository_workflows_are_valid(self):
         MODULE.validate_ci_workflow(self.ci)
         MODULE.validate_security_workflow(self.security)
+        MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_trigger_is_limited_to_main_and_deployment_paths(self):
+        self.publish[True]["push"]["paths"].pop()
+        with self.assertRaisesRegex(ValueError, "three deployment paths"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_workflow_rejects_pull_requests(self):
+        self.publish[True]["pull_request"] = None
+        with self.assertRaisesRegex(ValueError, "only on scoped main pushes"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_upload_requires_repository_secret_handoff(self):
+        upload = self.publish["jobs"]["publish"]["steps"][-1]
+        upload["env"]["HF_TOKEN"] = "plain-text-token"
+        with self.assertRaisesRegex(ValueError, "from repository secrets"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_secret_is_not_exposed_at_job_scope(self):
+        self.publish["jobs"]["publish"]["env"] = {
+            "HF_TOKEN": "${{ secrets.HF_TOKEN }}"
+        }
+        with self.assertRaisesRegex(ValueError, "not expose HF_TOKEN at job scope"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_job_cannot_override_read_only_permissions(self):
+        self.publish["jobs"]["publish"]["permissions"] = {"contents": "write"}
+        with self.assertRaisesRegex(ValueError, "inherit read-only workflow permissions"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_credential_check_must_fail_when_token_is_missing(self):
+        credential = self.publish["jobs"]["publish"]["steps"][2]
+        credential["run"] = 'echo "credential check skipped"'
+        with self.assertRaisesRegex(ValueError, "publish credential check must run"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_must_validate_projects_before_upload(self):
+        steps = self.publish["jobs"]["publish"]["steps"]
+        steps[4], steps[5] = steps[5], steps[4]
+        with self.assertRaisesRegex(ValueError, "validate both projects before upload"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_upload_cannot_suppress_failures(self):
+        upload = self.publish["jobs"]["publish"]["steps"][-1]
+        upload["continue-on-error"] = True
+        with self.assertRaisesRegex(ValueError, "step must remain a blocking gate"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_deployments_cannot_cancel_in_progress(self):
+        self.publish["concurrency"]["cancel-in-progress"] = True
+        with self.assertRaisesRegex(ValueError, "without cancelling one in progress"):
+            MODULE.validate_publish_workflow(self.publish)
 
     def test_main_push_trigger_is_required(self):
         self.ci[True]["push"]["branches"] = ["develop"]

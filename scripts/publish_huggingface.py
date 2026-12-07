@@ -4,11 +4,11 @@ from pathlib import Path
 
 
 def main():
-    from huggingface_hub import HfApi
-
     token = os.environ.get("HF_TOKEN")
     if not token:
         raise SystemExit("HF_TOKEN is missing; Hugging Face deployment is blocked.")
+    from huggingface_hub import HfApi
+
     source = Path(__file__).resolve().parents[1] / "spaces" / "portfolio-hub"
     for name in ("README.md", "app.py", "requirements.txt"):
         if not (source / name).is_file():
