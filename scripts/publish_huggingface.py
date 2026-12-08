@@ -7,12 +7,14 @@ def main():
     token = os.environ.get("HF_TOKEN")
     if not token:
         raise SystemExit("HF_TOKEN is missing; Hugging Face deployment is blocked.")
-    from huggingface_hub import HfApi
 
     source = Path(__file__).resolve().parents[1] / "spaces" / "portfolio-hub"
     for name in ("README.md", "app.py", "requirements.txt"):
         if not (source / name).is_file():
             raise SystemExit(f"Required Space file missing: {name}")
+
+    from huggingface_hub import HfApi
+
     commit = HfApi(token=token).upload_folder(
         repo_id="nyakslamo/ai-ml-quantitative-research-portfolio",
         repo_type="space",

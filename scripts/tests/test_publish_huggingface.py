@@ -4,6 +4,7 @@ import importlib.util
 import io
 import os
 import sys
+import tempfile
 import types
 import unittest
 from contextlib import redirect_stdout
@@ -55,6 +56,35 @@ class PublishHuggingFaceTests(unittest.TestCase):
         self.assertIn("Space source uploaded:", output.getvalue())
         self.assertIn("does not confirm Space build", output.getvalue())
         self.assertNotIn("test-token", output.getvalue())
+
+    def test_each_missing_required_file_blocks_before_client_or_upload(self):
+        required_files = ("README.md", "app.py", "requirements.txt")
+
+        for missing_name in required_files:
+            with self.subTest(missing_name=missing_name), tempfile.TemporaryDirectory() as tmp:
+                repository = Path(tmp) / "repository"
+                source = repository / "spaces" / "portfolio-hub"
+                source.mkdir(parents=True)
+                for name in required_files:
+                    if name != missing_name:
+                        (source / name).write_text("test fixture\n", encoding="utf-8")
+
+                fake_script = repository / "scripts" / "publish_huggingface.py"
+                fake_hub = types.ModuleType("huggingface_hub")
+                api_factory = mock.Mock()
+                fake_hub.HfApi = api_factory
+
+                with (
+                    mock.patch.dict(os.environ, {"HF_TOKEN": "test-token"}, clear=True),
+                    mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
+                    mock.patch.object(MODULE, "Path", return_value=fake_script),
+                    self.assertRaisesRegex(
+                        SystemExit, f"Required Space file missing: {missing_name}"
+                    ),
+                ):
+                    MODULE.main()
+
+                api_factory.assert_not_called()
 
 
 if __name__ == "__main__":
