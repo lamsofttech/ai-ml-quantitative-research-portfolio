@@ -1,43 +1,64 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-12-06",
+  "updated_on": "2026-12-07",
   "vision_file": "docs/PORTFOLIO_VISION.md",
   "expected_graduation": "2028-05",
   "active_milestone": "Verify foundations and establish reproducible delivery for projects 01/02",
-  "next_task": "Review and merge PR #22 without bypassing policy, then add no-network success-path tests that prove publish_huggingface.py uses the exact Space destination, source directory and three-file upload allowlist.",
+  "next_task": "Review and merge PR #23 without bypassing policy, then add no-network regressions proving each missing required Space file blocks before Hugging Face client construction or upload.",
   "projects": {
-    "numerical-methods": "foundation-implemented; 78 tests passed 2026-12-06; all three JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; merged PRs #20/#21 protect its CI command and triggers",
-    "monte-carlo-options": "implemented; 92 tests passed 2026-12-06; both JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; merged PRs #20/#21 protect its CI/Docker commands and triggers",
+    "numerical-methods": "foundation-implemented; 78 tests passed 2026-12-07; all three JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; merged PRs #20/#21 protect its CI command and triggers",
+    "monte-carlo-options": "implemented; 92 tests passed 2026-12-07; both JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; merged PRs #20/#21 protect its CI/Docker commands and triggers",
     "financial-forecasting": "planned",
     "credit-risk": "planned",
     "financial-nlp": "planned"
   },
   "github": {
-    "branch": "portfolio/hf-publish-contract-2026-12-06",
-    "setup_status": "PR #21 merged through the normal protected path at 506d242ea1794d33799d61a26c0663706068df8c",
-    "last_implementation_commit": "450592da592cbc9d851bb2776fc85a35d15cf553",
-    "last_evidence_commit": "450592da592cbc9d851bb2776fc85a35d15cf553",
+    "branch": "portfolio/hf-publish-target-test-2026-12-07",
+    "setup_status": "PR #22 merged through the normal protected path at 83f710453e4f7a8fabb3ba6e04fc0cdeef4784ea",
+    "last_implementation_commit": "754b3e04f38c3561de98ff02fc0fe7ad963703af",
+    "last_evidence_commit": "754b3e04f38c3561de98ff02fc0fe7ad963703af",
     "pull_request": {
-      "number": 22,
-      "status": "open and mergeable; Codex review completed on implementation commit 450592d with no findings; remote CI and Security failed before steps",
-      "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/pull/22"
+      "number": 23,
+      "status": "open; implementation commit 754b3e0 locally validated; remote CI and Security evidence pending",
+      "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/pull/23"
     },
     "validation": {
       "local_python": "3.12.16",
       "tests_passed": 170,
-      "ruff": "projects 01/02 and scripts passed with ruff 0.16.6 on 2026-12-06; full-repository Ruff is limited by pre-existing BLE001 in spaces/portfolio-hub/app.py:132",
-      "catalog": "valid CLI checked with normal and optimized Python on 2026-12-06; full repository validator suite passed 79 tests plus 27 subtests",
+      "ruff": "projects 01/02 and scripts passed with ruff 0.16.6 on 2026-12-07; full-repository Ruff is limited by pre-existing BLE001 in spaces/portfolio-hub/app.py:132",
+      "catalog": "valid CLI checked with normal and optimized Python on 2026-12-07; full repository validator suite passed 80 tests plus 27 subtests",
       "bandit": {
         "low": 3,
         "medium": 0,
         "high": 0,
         "scope": "projects 01/02 production source, apps, portfolio Space and scripts; tests excluded",
         "production_lines": 3450,
-        "checked_on": "2026-12-06",
+        "checked_on": "2026-12-07",
         "note": "Configured medium/high scan passed; three low-confidence-high diagnostics concern the validator's no-shell Git subprocess"
       },
-      "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed with PyYAML 6.0.2 on 2026-12-06; workflow-contract CLI passed in normal and optimized Python",
+      "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed with PyYAML 6.0.2 on 2026-12-07; workflow-contract CLI passed in normal and optimized Python",
       "remote_runs": [
+        {
+          "id": 47841654875,
+          "name": "Publish portfolio hub to Hugging Face",
+          "status": "completed",
+          "conclusion": "failure; publish job stopped with an empty step array, so HF_TOKEN was not checked and no upload occurred",
+          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/47841654875"
+        },
+        {
+          "id": 47841654887,
+          "name": "Security",
+          "status": "completed",
+          "conclusion": "failure; bandit job stopped with an empty step array",
+          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/47841654887"
+        },
+        {
+          "id": 47841654946,
+          "name": "CI",
+          "status": "completed",
+          "conclusion": "failure; all nine jobs stopped with empty step arrays",
+          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/47841654946"
+        },
         {
           "id": 47661440731,
           "name": "CI",
@@ -54,21 +75,21 @@
         }
       ],
       "limitations": [
-        "The 2026-12-06 implementation was validated from a fresh full checkout at merged parent 506d242: 33 focused workflow-contract tests, one publish missing-token regression, all 79 repository validator tests plus 27 subtests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.16",
+        "The 2026-12-07 implementation was validated from a fresh full checkout at merged parent 83f7104: two publish regressions, all 80 repository validator tests plus 27 subtests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.16",
         "Static validation proves required workflow configuration is present; it does not prove GitHub allocated a runner or executed any command",
         "The original numerical experiments were not regenerated; Python 3.10/3.14, R, Docker and interactive simulation execution were not verified locally; Docker and Rscript were unavailable",
-        "PR #22 implementation-head Actions jobs again stopped before all steps on 2026-12-06; step fields and log URLs were null, so no remote check result or precise platform cause is claimed",
+        "The main-push Publish, CI and Security runs for merge commit 83f7104 stopped before all steps on 2026-12-07; no token check, remote validation or upload result is claimed",
         "Full-repository Ruff reported the pre-existing broad Exception catch in spaces/portfolio-hub/app.py:132; changed files passed"
       ],
-      "math_tests_last_run_on": "2026-12-06",
+      "math_tests_last_run_on": "2026-12-07",
       "catalog_tests_passed": 12,
       "project01_tests_passed": 78,
-      "project01_tests_checked_on": "2026-12-06",
+      "project01_tests_checked_on": "2026-12-07",
       "project02_tests_passed": 92,
-      "project02_tests_checked_on": "2026-12-06",
-      "tests_passed_scope": "projects 01 and 02 together on Python 3.12.16 on 2026-12-06",
+      "project02_tests_checked_on": "2026-12-07",
+      "tests_passed_scope": "projects 01 and 02 together on Python 3.12.16 on 2026-12-07",
       "case_study_links": {
-        "checked_on": "2026-12-06",
+        "checked_on": "2026-12-07",
         "case_studies": 2,
         "links_checked": 20,
         "focused_tests_passed": 7,
@@ -78,7 +99,7 @@
         "scope": "project 01 and project 02 employer-facing case studies"
       },
       "case_study_evidence": {
-        "checked_on": "2026-12-06",
+        "checked_on": "2026-12-07",
         "project01_focused_tests_passed": 5,
         "project02_focused_tests_passed": 5,
         "combined_case_study_tests_passed": 17,
@@ -93,14 +114,14 @@
         "cli": "passed",
         "compileall": "passed",
         "ruff": "passed with ruff 0.16.6",
-        "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed locally with PyYAML 6.0.2 on 2026-12-06"
+        "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed locally with PyYAML 6.0.2 on 2026-12-07"
       },
       "evidence_provenance": {
-        "checked_on": "2026-12-06",
+        "checked_on": "2026-12-07",
         "manifest": "portfolio/evidence-manifest.json",
         "validator": "scripts/validate_evidence_provenance.py",
         "focused_tests_passed": 16,
-        "repository_validator_tests_passed": 79,
+        "repository_validator_tests_passed": 80,
         "artifacts_checked": 5,
         "projects_checked": 2,
         "artifact_sha256_checked": 5,
@@ -120,7 +141,7 @@
         "ci": "catalog job runs the provenance validator with full Git history; merged PR #20 statically protects that command"
       },
       "workflow_contract": {
-        "checked_on": "2026-12-06",
+        "checked_on": "2026-12-07",
         "validator": "scripts/validate_workflow_contract.py",
         "tests": "scripts/tests/test_validate_workflow_contract.py",
         "focused_tests_passed": 33,
@@ -145,35 +166,35 @@
     "repo_id": "nyakslamo/ai-ml-quantitative-research-portfolio",
     "repo_type": "space",
     "source": "spaces/portfolio-hub",
-    "status": "Public Space page reported Running on Zero on 2026-12-06. The live Neville control executed the default calculation and returned f(1.5) approximately 0.5118276664 with 21 calculations, a complete table, recursive workings and a CSV download. No Space or project source changed, and deployed revision, HF_TOKEN presence/validity, authenticated upload/build provenance and GitHub synchronization remain unverified.",
+    "status": "Public Space page reported Running on Zero on 2026-12-07. The live Neville panel showed f(1.5) approximately 0.5118276664 with 21 calculations, a complete table, recursive workings and downloads. The main-push publish run for merge commit 83f7104 failed before its first step, so HF_TOKEN was not checked and no upload or build was started. Deployed revision and GitHub synchronization remain unverified.",
     "workflow": ".github/workflows/publish-huggingface.yml",
     "publish_script": "scripts/publish_huggingface.py",
-    "runtime_checked_on": "2026-12-06",
+    "runtime_checked_on": "2026-12-07",
     "runtime_commit": "40efb957fa2f67f3100d16421a1ffc583fd1ebeb",
     "prepared_project02_pin": "3bfa3c1bd45bea79b8dd3ef72c55f13c699b8c3f",
     "prepared_project01_pin": "68a8c0618e99edf058ad34fd5f37edf45bf7c6e2",
-    "upload_status": "No Space source, project package or dependency pin changed. PR #22 changes only validation and publishing logic and does not trigger the main-only publish workflow; no upload was attempted. Public Neville calculation succeeded, but authenticated upload/build provenance remains unknown."
+    "upload_status": "No Space source, project package or dependency pin changed. The merge of PR #22 matched the main-push publish paths, but Actions run 47841654875 failed with an empty step array before checking HF_TOKEN or calling the publisher. GitHub commit succeeded; workflow failed pre-step; HF upload and Space build did not occur. The existing public demo was rechecked successfully on 2026-12-07, without proving GitHub synchronization."
   },
   "learning": {
     "status": "assigned; understanding not yet demonstrated",
     "reading": [
-      "scripts/validate_workflow_contract.py (validate_publish_workflow)",
-      "scripts/tests/test_validate_workflow_contract.py (the nine publish mutation tests)",
-      ".github/workflows/publish-huggingface.yml and scripts/publish_huggingface.py (secret handoff and missing-token failure)"
+      "scripts/publish_huggingface.py (the destination, source folder and allowlist)",
+      "scripts/tests/test_publish_huggingface.py (the missing-token and mocked success paths)",
+      "docs/VALIDATION.md (the difference between local contract evidence and an authenticated deployment)"
     ],
-    "question": "Why does proving that a workflow references secrets.HF_TOKEN still not prove that the token exists, is valid or can write to the Space?"
+    "question": "Why does the mocked success-path test prove destination and allowlist wiring but not prove that a real upload or Space build occurred?"
   },
-  "latest_log": "portfolio/progress/2026-12-06.md",
+  "latest_log": "portfolio/progress/2026-12-07.md",
   "automation": {
     "id": "Automation_826d2e5b7734819180c3f3fc1c7b06c4",
     "schedule": "Daily around 08:00 America/Chicago; first run 2026-11-12",
-    "status": "continuing foundations milestone; PR #21 merged normally, PR #22 open, and Actions still stop before steps"
+    "status": "continuing foundations milestone; PR #22 merged normally, PR #23 open, and Actions still stop before steps"
   },
   "weekly_review": {
     "baseline_on": "2026-11-12",
     "next_review_on": "2026-12-10",
-    "as_of": "2026-12-06",
-    "pacing": "On pace for the November-December foundations milestone locally: PRs #17-#21 are merged and PR #22 adds executable safety evidence for Hugging Face publishing. Remote runner execution and authenticated deployment verification remain behind plan.",
+    "as_of": "2026-12-07",
+    "pacing": "On pace for the November-December foundations milestone locally: PRs #17-#22 are merged and PR #23 adds no-network evidence for the exact Hugging Face upload boundary. Remote runner execution and authenticated deployment verification remain behind plan.",
     "alignment": "Original five-project scope preserved. Work remains limited to validating projects 01/02 and strengthening reproducible delivery; forecasting, credit-risk ML and financial NLP remain planned.",
     "demonstrable_skills": [
       "seeded Monte Carlo experimental design and reproducible random streams",
@@ -192,14 +213,15 @@
       "effective matrix and non-bypassable security-gate review hardening",
       "workflow trigger and scheduled-security governance with mutation tests",
       "least-scope deployment credentials and ordered publish-gate mutation testing",
+      "mocked network-boundary testing for exact deployment targets and secret-safe output",
       "mutation testing for stale, tampered or omitted research evidence",
       "evidence-linked technical communication and honest model-risk boundaries"
     ],
     "repeated_blockers": [
       "GitHub Actions jobs stop before executing steps, preventing Python matrix, Docker, provenance and security verification",
-      "Hugging Face authenticated publishing, build provenance and deployed-source synchronization remain unverified despite the public Neville calculation succeeding on 2026-12-06"
+      "Hugging Face authenticated publishing, build provenance and deployed-source synchronization remain unverified; the 2026-12-07 publish run failed before checking the token"
     ],
-    "next_week_focus": "Merge PR #22 without bypassing policy; add mocked no-network success-path tests for the exact Hugging Face destination and allowlist; continue collecting exact Actions metadata; and verify authenticated deployment provenance when observable. The January 2027 forecasting start remains unchanged."
+    "next_week_focus": "Merge PR #23 without bypassing policy; add missing-Space-file preflight regressions; continue collecting exact Actions metadata; and verify authenticated deployment provenance when observable. The January 2027 forecasting start remains unchanged."
   },
   "research_baseline": {
     "file": "projects/02-monte-carlo-option-pricing/results/convergence.json",
