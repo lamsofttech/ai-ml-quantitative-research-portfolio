@@ -86,6 +86,34 @@ class PublishHuggingFaceTests(unittest.TestCase):
 
                 api_factory.assert_not_called()
 
+    def test_upload_failure_is_sanitized_and_never_reported_as_success(self):
+        fake_hub = types.ModuleType("huggingface_hub")
+        api_factory = mock.Mock()
+        api_factory.return_value.upload_folder.side_effect = RuntimeError(
+            "synthetic client failure containing test-token"
+        )
+        fake_hub.HfApi = api_factory
+        output = io.StringIO()
+
+        with (
+            mock.patch.dict(os.environ, {"HF_TOKEN": "test-token"}, clear=True),
+            mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
+            redirect_stdout(output),
+            self.assertRaisesRegex(
+                SystemExit,
+                "Hugging Face upload failed; deployment did not complete",
+            ) as error,
+        ):
+            MODULE.main()
+
+        self.assertEqual(
+            str(error.exception),
+            "Hugging Face upload failed; deployment did not complete.",
+        )
+        self.assertNotIn("Space source uploaded:", output.getvalue())
+        self.assertNotIn("test-token", output.getvalue())
+        self.assertNotIn("test-token", str(error.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

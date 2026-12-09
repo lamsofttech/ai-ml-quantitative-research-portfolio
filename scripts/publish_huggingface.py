@@ -15,13 +15,18 @@ def main():
 
     from huggingface_hub import HfApi
 
-    commit = HfApi(token=token).upload_folder(
-        repo_id="nyakslamo/ai-ml-quantitative-research-portfolio",
-        repo_type="space",
-        folder_path=str(source),
-        allow_patterns=["README.md", "app.py", "requirements.txt"],
-        commit_message="Sync validated portfolio hub from GitHub",
-    )
+    try:
+        commit = HfApi(token=token).upload_folder(
+            repo_id="nyakslamo/ai-ml-quantitative-research-portfolio",
+            repo_type="space",
+            folder_path=str(source),
+            allow_patterns=["README.md", "app.py", "requirements.txt"],
+            commit_message="Sync validated portfolio hub from GitHub",
+        )
+    except Exception:  # noqa: BLE001 - sanitize every external-client failure at the CLI boundary
+        # Treat the external client as an untrusted error boundary: its exception
+        # text may include request details, so report a stable credential-safe error.
+        raise SystemExit("Hugging Face upload failed; deployment did not complete.") from None
     print(f"Space source uploaded: {commit.commit_url}")
     print("Upload does not confirm Space build or runtime health; verify those separately.")
 
