@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-12-10",
+  "updated_on": "2026-12-11",
   "vision_file": "docs/PORTFOLIO_VISION.md",
   "expected_graduation": "2028-05",
   "active_milestone": "Verify foundations and establish reproducible delivery for projects 01/02",
   "next_task": "Obtain explicit authorization to merge PR #24, then retarget stacked PR #25 to main, recheck its final head and merge only through the authorized path.",
   "projects": {
-    "numerical-methods": "foundation-implemented; 78 tests passed 2026-12-10; all three JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; merged PRs #20/#21 protect its CI command and triggers",
-    "monte-carlo-options": "implemented; 92 tests passed 2026-12-10; both JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; merged PRs #20/#21 protect its CI/Docker commands and triggers",
+    "numerical-methods": "foundation-implemented; 78 tests passed 2026-12-11; all three JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; merged PRs #20/#21 protect its CI command and triggers",
+    "monte-carlo-options": "implemented; 92 tests passed 2026-12-11; both JSON results, linked reports and the employer case study have merged numeric, cryptographic, historical-source, completeness and uniqueness checks; merged PRs #20/#21 protect its CI/Docker commands and triggers",
     "financial-forecasting": "planned",
     "credit-risk": "planned",
     "financial-nlp": "planned"
@@ -15,29 +15,43 @@
   "github": {
     "branch": "portfolio/hf-upload-failure-2026-12-09",
     "setup_status": "PR #24 remains open at reviewed head 9f9553d; the connected GitHub action rejected merging into main because explicit merge authorization was unavailable",
-    "last_implementation_commit": "9bd36ddff77aa7a42dece32e89b53d8252efd6a3",
-    "last_evidence_commit": "9bd36ddff77aa7a42dece32e89b53d8252efd6a3",
+    "last_implementation_commit": "bd9ca7fea0fd7e5ebef365e260d3dcad7f37d63a",
+    "last_evidence_commit": "bd9ca7fea0fd7e5ebef365e260d3dcad7f37d63a",
     "pull_request": {
       "number": 25,
-      "status": "open and stacked on PR #24; implementation commit 9bd36dd locally validated; remote CI and Security stopped before steps",
+      "status": "open and stacked on PR #24; implementation commit bd9ca7f locally validated; remote CI and Security stopped before steps",
       "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/pull/25"
     },
     "validation": {
       "local_python": "3.12.16",
       "tests_passed": 170,
-      "ruff": "full repository passed with ruff 0.16.6 on 2026-12-10 after removing the misleading broad Space input-error handler",
-      "catalog": "valid CLI checked with normal and optimized Python on 2026-12-10; full repository validator suite passed 85 tests plus 30 subtests",
+      "ruff": "full repository passed with ruff 0.16.6 on 2026-12-11",
+      "catalog": "valid CLI checked with normal and optimized Python on 2026-12-11; full repository validator suite passed 86 tests plus 33 subtests",
       "bandit": {
         "low": 3,
         "medium": 0,
         "high": 0,
         "scope": "projects 01/02 production source, apps, portfolio Space and scripts; tests excluded",
-        "production_lines": 3450,
-        "checked_on": "2026-12-10",
+        "production_lines": 3453,
+        "checked_on": "2026-12-11",
         "note": "Configured medium/high scan passed; three low-confidence-high diagnostics concern the validator's no-shell Git subprocess"
       },
-      "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed with PyYAML 6.0.2 on 2026-12-10; workflow-contract CLI passed in normal and optimized Python",
+      "workflow_yaml_syntax": "ci.yml, security.yml and publish-huggingface.yml parsed with PyYAML 6.0.2 on 2026-12-11; workflow-contract CLI passed in normal and optimized Python",
       "remote_runs": [
+        {
+          "id": 48805908888,
+          "name": "CI",
+          "status": "completed",
+          "conclusion": "failure; all nine jobs stopped with empty step arrays and no runner names",
+          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/48805908888"
+        },
+        {
+          "id": 48805908863,
+          "name": "Security",
+          "status": "completed",
+          "conclusion": "failure; bandit job stopped with an empty step array and no runner name",
+          "url": "https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/actions/runs/48805908863"
+        },
         {
           "id": 48572945622,
           "name": "CI",
@@ -117,21 +131,21 @@
         }
       ],
       "limitations": [
-        "The 2026-12-10 implementation was validated from PR #25 parent 5d1916f: three focused Space boundary tests, all 85 repository validator tests plus 30 subtests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.16",
+        "The 2026-12-11 implementation was validated from PR #25 head 3d3449c: five publish tests plus six table-driven subtests, all 86 repository validator tests plus 33 subtests, 78 Project 01 tests and 92 Project 02 tests passed on Python 3.12.16",
         "Static validation proves required workflow configuration is present; it does not prove GitHub allocated a runner or executed any command",
         "The original numerical experiments were not regenerated; Python 3.10/3.14, R, Docker and interactive simulation execution were not verified locally; Docker and Rscript were unavailable",
-        "PR #25 CI run 48572945622 and Security run 48572945607 stopped before all steps on 2026-12-10; no remote command or publish step executed",
+        "PR #25 CI run 48805908888 and Security run 48805908863 stopped before all steps on 2026-12-11; no remote command or publish step executed",
         "PR #25 is stacked on open PR #24 because the connected action rejected an unauthorized merge into main",
         "The focused Space regression compiles the real Neville functions without launching Gradio; a full browser/runtime smoke test was not performed",
         "The Space source changed on PR #25, but no authenticated upload, Space build or deployed-runtime verification occurred"
       ],
-      "math_tests_last_run_on": "2026-12-10",
+      "math_tests_last_run_on": "2026-12-11",
       "catalog_tests_passed": 12,
       "project01_tests_passed": 78,
-      "project01_tests_checked_on": "2026-12-10",
+      "project01_tests_checked_on": "2026-12-11",
       "project02_tests_passed": 92,
-      "project02_tests_checked_on": "2026-12-10",
-      "tests_passed_scope": "projects 01 and 02 together on Python 3.12.16 on 2026-12-10",
+      "project02_tests_checked_on": "2026-12-11",
+      "tests_passed_scope": "projects 01 and 02 together on Python 3.12.16 on 2026-12-11",
       "case_study_links": {
         "checked_on": "2026-12-10",
         "case_studies": 2,
@@ -165,7 +179,7 @@
         "manifest": "portfolio/evidence-manifest.json",
         "validator": "scripts/validate_evidence_provenance.py",
         "focused_tests_passed": 16,
-        "repository_validator_tests_passed": 85,
+        "repository_validator_tests_passed": 86,
         "artifacts_checked": 5,
         "projects_checked": 2,
         "artifact_sha256_checked": 5,
@@ -185,7 +199,7 @@
         "ci": "catalog job runs the provenance validator with full Git history; merged PR #20 statically protects that command"
       },
       "workflow_contract": {
-        "checked_on": "2026-12-10",
+        "checked_on": "2026-12-11",
         "validator": "scripts/validate_workflow_contract.py",
         "tests": "scripts/tests/test_validate_workflow_contract.py",
         "focused_tests_passed": 33,
@@ -215,6 +229,20 @@
           "unexpected internal exceptions propagate instead of being mislabeled as user input errors"
         ],
         "limitation": "dependency-light function extraction; no Gradio launch, browser interaction or deployed-runtime execution"
+      },
+      "publish_symlink_boundary": {
+        "checked_on": "2026-12-11",
+        "implementation_commit": "bd9ca7fea0fd7e5ebef365e260d3dcad7f37d63a",
+        "source": "scripts/publish_huggingface.py",
+        "tests": "scripts/tests/test_publish_huggingface.py",
+        "focused_tests_passed": 5,
+        "focused_subtests_passed": 6,
+        "guarantees": [
+          "each required Space filename must be a regular non-symbolic-link file",
+          "each missing or symbolic-link case blocks before Hugging Face client construction",
+          "the approved upload allowlist cannot be redirected through a symbolic link to outside content"
+        ],
+        "limitation": "no network request, authenticated upload, Space build or deployed-runtime verification"
       }
     }
   },
@@ -222,35 +250,35 @@
     "repo_id": "nyakslamo/ai-ml-quantitative-research-portfolio",
     "repo_type": "space",
     "source": "spaces/portfolio-hub",
-    "status": "Public Space page retrieved on 2026-12-10 reported Running on Zero. Interactive behavior and deployed revision were not independently verified. PR #25 now changes Space source, but pull requests cannot trigger publishing. HF_TOKEN presence/validity, authenticated upload/build provenance and GitHub synchronization remain unverified.",
+    "status": "Public Space page retrieved on 2026-12-11 reported Running on Zero. Interactive behavior and deployed revision were not independently verified. PR #25 changes Space source and publisher validation, but pull requests cannot trigger publishing. HF_TOKEN presence/validity, authenticated upload/build provenance and GitHub synchronization remain unverified.",
     "workflow": ".github/workflows/publish-huggingface.yml",
     "publish_script": "scripts/publish_huggingface.py",
-    "runtime_checked_on": "2026-12-10",
+    "runtime_checked_on": "2026-12-11",
     "runtime_commit": "40efb957fa2f67f3100d16421a1ffc583fd1ebeb",
     "prepared_project02_pin": "3bfa3c1bd45bea79b8dd3ef72c55f13c699b8c3f",
     "prepared_project01_pin": "68a8c0618e99edf058ad34fd5f37edf45bf7c6e2",
-    "upload_status": "PR #25 changes Space input-error handling but not either project package or pinned dependency commit. Pull requests cannot run the main-only publish workflow. No authenticated upload or new Space build was attempted; the public page reported Running on Zero on 2026-12-10 without proving synchronization."
+    "upload_status": "PR #25 changes Space input-error handling and publisher validation but not either project package or pinned dependency commit. Pull requests cannot run the main-only publish workflow. No authenticated upload or new Space build was attempted; the public page reported Running on Zero on 2026-12-11 without proving synchronization."
   },
   "learning": {
     "status": "assigned; understanding not yet demonstrated",
     "reading": [
-      "spaces/portfolio-hub/app.py (run_neville's ValueError boundary)",
-      "scripts/tests/test_portfolio_space_neville.py (malformed input versus unexpected internal failure)",
-      "docs/VALIDATION.md (focused Space-source evidence and its limitations)"
+      "scripts/publish_huggingface.py (the regular-file and symbolic-link preflight)",
+      "scripts/tests/test_publish_huggingface.py (missing-file and symbolic-link table-driven cases)",
+      "docs/VALIDATION.md (why the allowlist alone is not the whole trust boundary)"
     ],
-    "question": "Why should malformed numeric text become a user-facing input error while an unexpected RuntimeError should propagate instead of being labeled as the user's mistake?"
+    "question": "Why can a filename allowlist still be unsafe when an allowlisted path is a symbolic link, and why must the publisher reject it before creating the Hugging Face client?"
   },
-  "latest_log": "portfolio/progress/2026-12-10.md",
+  "latest_log": "portfolio/progress/2026-12-11.md",
   "automation": {
     "id": "Automation_826d2e5b7734819180c3f3fc1c7b06c4",
     "schedule": "Daily around 08:00 America/Chicago; first run 2026-11-12",
-    "status": "continuing foundations milestone; PR #24 awaits explicit merge authorization, PR #25 is stacked on it with a reviewed Space error-boundary fix pending, and Actions still stop before steps"
+    "status": "continuing foundations milestone; PR #24 awaits explicit merge authorization, PR #25 is stacked on it with reviewed Space and publisher boundary fixes pending, and Actions still stop before steps"
   },
   "weekly_review": {
     "baseline_on": "2026-11-12",
     "next_review_on": "2026-12-17",
-    "as_of": "2026-12-10",
-    "pacing": "On pace for the November-December foundations milestone locally: PRs #17-#23 are merged, PR #24 has reviewed preflight evidence, and stacked PR #25 now covers credential-safe publishing plus accurate Space error classification. Merge authorization, remote runner execution and authenticated deployment verification remain behind plan.",
+    "as_of": "2026-12-11",
+    "pacing": "On pace for the November-December foundations milestone locally: PRs #17-#23 are merged, PR #24 has reviewed preflight evidence, and stacked PR #25 now covers credential-safe publishing, accurate Space error classification and non-symbolic-link release inputs. Merge authorization, remote runner execution and authenticated deployment verification remain behind plan.",
     "alignment": "Original five-project scope preserved. Work remains limited to validating projects 01/02 and strengthening reproducible delivery; forecasting, credit-risk ML and financial NLP remain planned.",
     "demonstrable_skills": [
       "seeded Monte Carlo experimental design and reproducible random streams",
@@ -273,6 +301,7 @@
       "fail-fast deployment preflight design with table-driven missing-artifact tests",
       "credential-safe exception handling and negative-path release testing",
       "user-input versus internal-failure taxonomy with focused Space-source regression tests",
+      "symbolic-link trust-boundary hardening for an allowlisted deployment package",
       "mutation testing for stale, tampered or omitted research evidence",
       "evidence-linked technical communication and honest model-risk boundaries"
     ],
