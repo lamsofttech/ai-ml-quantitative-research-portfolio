@@ -10,7 +10,10 @@ def main():
 
     source = Path(__file__).resolve().parents[1] / "spaces" / "portfolio-hub"
     for name in ("README.md", "app.py", "requirements.txt"):
-        if not (source / name).is_file():
+        required_file = source / name
+        if required_file.is_symlink():
+            raise SystemExit(f"Required Space file must not be a symbolic link: {name}")
+        if not required_file.is_file():
             raise SystemExit(f"Required Space file missing: {name}")
 
     from huggingface_hub import HfApi

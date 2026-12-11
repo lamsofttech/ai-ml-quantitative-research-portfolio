@@ -86,6 +86,40 @@ class PublishHuggingFaceTests(unittest.TestCase):
 
                 api_factory.assert_not_called()
 
+    def test_each_symbolic_link_blocks_before_client_or_upload(self):
+        required_files = ("README.md", "app.py", "requirements.txt")
+
+        for linked_name in required_files:
+            with self.subTest(linked_name=linked_name), tempfile.TemporaryDirectory() as tmp:
+                repository = Path(tmp) / "repository"
+                source = repository / "spaces" / "portfolio-hub"
+                source.mkdir(parents=True)
+                for name in required_files:
+                    (source / name).write_text("test fixture\n", encoding="utf-8")
+
+                outside = repository / "outside.txt"
+                outside.write_text("synthetic outside content\n", encoding="utf-8")
+                (source / linked_name).unlink()
+                (source / linked_name).symlink_to(outside)
+
+                fake_script = repository / "scripts" / "publish_huggingface.py"
+                fake_hub = types.ModuleType("huggingface_hub")
+                api_factory = mock.Mock()
+                fake_hub.HfApi = api_factory
+
+                with (
+                    mock.patch.dict(os.environ, {"HF_TOKEN": "test-token"}, clear=True),
+                    mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
+                    mock.patch.object(MODULE, "Path", return_value=fake_script),
+                    self.assertRaisesRegex(
+                        SystemExit,
+                        f"Required Space file must not be a symbolic link: {linked_name}",
+                    ),
+                ):
+                    MODULE.main()
+
+                api_factory.assert_not_called()
+
     def test_upload_failure_is_sanitized_and_never_reported_as_success(self):
         fake_hub = types.ModuleType("huggingface_hub")
         api_factory = mock.Mock()
