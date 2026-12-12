@@ -17,6 +17,7 @@ SCRIPT = ROOT / "scripts" / "publish_huggingface.py"
 SPEC = importlib.util.spec_from_file_location("publish_huggingface", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+SOURCE_SHA = "a" * 40
 
 
 class PublishHuggingFaceTests(unittest.TestCase):
@@ -39,7 +40,11 @@ class PublishHuggingFaceTests(unittest.TestCase):
         output = io.StringIO()
 
         with (
-            mock.patch.dict(os.environ, {"HF_TOKEN": "test-token"}, clear=True),
+            mock.patch.dict(
+                os.environ,
+                {"HF_TOKEN": "test-token", "GITHUB_SHA": SOURCE_SHA},
+                clear=True,
+            ),
             mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
             redirect_stdout(output),
         ):
@@ -51,11 +56,38 @@ class PublishHuggingFaceTests(unittest.TestCase):
             repo_type="space",
             folder_path=str(ROOT / "spaces" / "portfolio-hub"),
             allow_patterns=["README.md", "app.py", "requirements.txt"],
-            commit_message="Sync validated portfolio hub from GitHub",
+            commit_message=f"Sync validated portfolio hub from GitHub {SOURCE_SHA}",
         )
         self.assertIn("Space source uploaded:", output.getvalue())
+        self.assertIn(
+            f"ai-ml-quantitative-research-portfolio/commit/{SOURCE_SHA}",
+            output.getvalue(),
+        )
         self.assertIn("does not confirm Space build", output.getvalue())
         self.assertNotIn("test-token", output.getvalue())
+
+    def test_missing_or_invalid_source_sha_blocks_before_client_import(self):
+        fake_hub = types.ModuleType("huggingface_hub")
+        api_factory = mock.Mock()
+        fake_hub.HfApi = api_factory
+
+        for source_sha in (None, "not-a-sha", "A" * 40, "a" * 39):
+            environment = {"HF_TOKEN": "test-token"}
+            if source_sha is not None:
+                environment["GITHUB_SHA"] = source_sha
+
+            with (
+                self.subTest(source_sha=source_sha),
+                mock.patch.dict(os.environ, environment, clear=True),
+                mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
+                self.assertRaisesRegex(
+                    SystemExit,
+                    "GITHUB_SHA must be a 40-character lowercase Git commit SHA",
+                ),
+            ):
+                MODULE.main()
+
+            api_factory.assert_not_called()
 
     def test_each_missing_required_file_blocks_before_client_or_upload(self):
         required_files = ("README.md", "app.py", "requirements.txt")
@@ -75,7 +107,11 @@ class PublishHuggingFaceTests(unittest.TestCase):
                 fake_hub.HfApi = api_factory
 
                 with (
-                    mock.patch.dict(os.environ, {"HF_TOKEN": "test-token"}, clear=True),
+                    mock.patch.dict(
+                        os.environ,
+                        {"HF_TOKEN": "test-token", "GITHUB_SHA": SOURCE_SHA},
+                        clear=True,
+                    ),
                     mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
                     mock.patch.object(MODULE, "Path", return_value=fake_script),
                     self.assertRaisesRegex(
@@ -108,7 +144,11 @@ class PublishHuggingFaceTests(unittest.TestCase):
                 fake_hub.HfApi = api_factory
 
                 with (
-                    mock.patch.dict(os.environ, {"HF_TOKEN": "test-token"}, clear=True),
+                    mock.patch.dict(
+                        os.environ,
+                        {"HF_TOKEN": "test-token", "GITHUB_SHA": SOURCE_SHA},
+                        clear=True,
+                    ),
                     mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
                     mock.patch.object(MODULE, "Path", return_value=fake_script),
                     self.assertRaisesRegex(
@@ -130,7 +170,11 @@ class PublishHuggingFaceTests(unittest.TestCase):
         output = io.StringIO()
 
         with (
-            mock.patch.dict(os.environ, {"HF_TOKEN": "test-token"}, clear=True),
+            mock.patch.dict(
+                os.environ,
+                {"HF_TOKEN": "test-token", "GITHUB_SHA": SOURCE_SHA},
+                clear=True,
+            ),
             mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
             redirect_stdout(output),
             self.assertRaisesRegex(
