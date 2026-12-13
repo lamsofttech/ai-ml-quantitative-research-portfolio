@@ -18,6 +18,11 @@ SPEC = importlib.util.spec_from_file_location("publish_huggingface", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 SOURCE_SHA = "a" * 40
+HF_COMMIT_SHA = "b" * 40
+HF_COMMIT_URL = (
+    "https://huggingface.co/spaces/nyakslamo/"
+    f"ai-ml-quantitative-research-portfolio/commit/{HF_COMMIT_SHA}"
+)
 
 
 class PublishHuggingFaceTests(unittest.TestCase):
@@ -34,7 +39,7 @@ class PublishHuggingFaceTests(unittest.TestCase):
         fake_hub = types.ModuleType("huggingface_hub")
         api_factory = mock.Mock()
         api_factory.return_value.upload_folder.return_value = SimpleNamespace(
-            commit_url="https://huggingface.co/spaces/example/commit/test"
+            commit_url=HF_COMMIT_URL
         )
         fake_hub.HfApi = api_factory
         output = io.StringIO()
@@ -59,12 +64,56 @@ class PublishHuggingFaceTests(unittest.TestCase):
             commit_message=f"Sync validated portfolio hub from GitHub {SOURCE_SHA}",
         )
         self.assertIn("Space source uploaded:", output.getvalue())
+        self.assertIn(HF_COMMIT_URL, output.getvalue())
         self.assertIn(
             f"ai-ml-quantitative-research-portfolio/commit/{SOURCE_SHA}",
             output.getvalue(),
         )
         self.assertIn("does not confirm Space build", output.getvalue())
         self.assertNotIn("test-token", output.getvalue())
+
+    def test_unexpected_upload_commit_url_is_sanitized_and_not_success(self):
+        unexpected_results = (
+            SimpleNamespace(),
+            SimpleNamespace(commit_url="https://example.com/commit/" + HF_COMMIT_SHA),
+            SimpleNamespace(
+                commit_url="https://huggingface.co/spaces/another/space/commit/"
+                + HF_COMMIT_SHA
+            ),
+            SimpleNamespace(
+                commit_url="https://huggingface.co/spaces/nyakslamo/"
+                "ai-ml-quantitative-research-portfolio/commit/not-a-commit"
+            ),
+            SimpleNamespace(commit_url=HF_COMMIT_URL + "?access_token=test-token"),
+        )
+
+        for upload_result in unexpected_results:
+            fake_hub = types.ModuleType("huggingface_hub")
+            api_factory = mock.Mock()
+            api_factory.return_value.upload_folder.return_value = upload_result
+            fake_hub.HfApi = api_factory
+            output = io.StringIO()
+
+            with (
+                self.subTest(upload_result=upload_result),
+                mock.patch.dict(
+                    os.environ,
+                    {"HF_TOKEN": "test-token", "GITHUB_SHA": SOURCE_SHA},
+                    clear=True,
+                ),
+                mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
+                redirect_stdout(output),
+                self.assertRaisesRegex(
+                    SystemExit,
+                    "Hugging Face upload failed; deployment did not complete",
+                ) as error,
+            ):
+                MODULE.main()
+
+            api_factory.assert_called_once_with(token="test-token")
+            self.assertNotIn("Space source uploaded:", output.getvalue())
+            self.assertNotIn("test-token", output.getvalue())
+            self.assertNotIn("test-token", str(error.exception))
 
     def test_missing_or_invalid_source_sha_blocks_before_client_import(self):
         fake_hub = types.ModuleType("huggingface_hub")
