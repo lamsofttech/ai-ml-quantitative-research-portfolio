@@ -4,9 +4,8 @@ import re
 from pathlib import Path
 
 SPACE_REPO_ID = "nyakslamo/ai-ml-quantitative-research-portfolio"
-COMMIT_URL_PATTERN = re.compile(
-    rf"https://huggingface\.co/spaces/{re.escape(SPACE_REPO_ID)}/commit/[0-9a-f]{{40}}"
-)
+COMMIT_SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
+SPACE_COMMIT_URL_PREFIX = f"https://huggingface.co/spaces/{SPACE_REPO_ID}/commit/"
 
 
 def main():
@@ -15,7 +14,7 @@ def main():
         raise SystemExit("HF_TOKEN is missing; Hugging Face deployment is blocked.")
 
     source_sha = os.environ.get("GITHUB_SHA", "")
-    if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
+    if not COMMIT_SHA_PATTERN.fullmatch(source_sha):
         raise SystemExit(
             "GITHUB_SHA must be a 40-character lowercase Git commit SHA; deployment is blocked."
         )
@@ -39,8 +38,11 @@ def main():
             commit_message=f"Sync validated portfolio hub from GitHub {source_sha}",
         )
         commit_url = str(commit.commit_url)
-        if not COMMIT_URL_PATTERN.fullmatch(commit_url):
-            raise ValueError("unexpected Hugging Face commit URL")
+        commit_oid = str(commit.oid)
+        if not COMMIT_SHA_PATTERN.fullmatch(commit_oid):
+            raise ValueError("unexpected Hugging Face commit hash")
+        if commit_url != f"{SPACE_COMMIT_URL_PREFIX}{commit_oid}":
+            raise ValueError("Hugging Face commit URL and hash disagree")
     except Exception:  # noqa: BLE001 - sanitize every external-client failure at the CLI boundary
         # Treat the external client as an untrusted error boundary: its exception
         # text may include request details, so report a stable credential-safe error.

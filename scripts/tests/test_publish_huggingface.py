@@ -39,7 +39,8 @@ class PublishHuggingFaceTests(unittest.TestCase):
         fake_hub = types.ModuleType("huggingface_hub")
         api_factory = mock.Mock()
         api_factory.return_value.upload_folder.return_value = SimpleNamespace(
-            commit_url=HF_COMMIT_URL
+            commit_url=HF_COMMIT_URL,
+            oid=HF_COMMIT_SHA,
         )
         fake_hub.HfApi = api_factory
         output = io.StringIO()
@@ -75,16 +76,60 @@ class PublishHuggingFaceTests(unittest.TestCase):
     def test_unexpected_upload_commit_url_is_sanitized_and_not_success(self):
         unexpected_results = (
             SimpleNamespace(),
-            SimpleNamespace(commit_url="https://example.com/commit/" + HF_COMMIT_SHA),
+            SimpleNamespace(
+                commit_url="https://example.com/commit/" + HF_COMMIT_SHA,
+                oid=HF_COMMIT_SHA,
+            ),
             SimpleNamespace(
                 commit_url="https://huggingface.co/spaces/another/space/commit/"
-                + HF_COMMIT_SHA
+                + HF_COMMIT_SHA,
+                oid=HF_COMMIT_SHA,
             ),
             SimpleNamespace(
                 commit_url="https://huggingface.co/spaces/nyakslamo/"
-                "ai-ml-quantitative-research-portfolio/commit/not-a-commit"
+                "ai-ml-quantitative-research-portfolio/commit/not-a-commit",
+                oid=HF_COMMIT_SHA,
             ),
-            SimpleNamespace(commit_url=HF_COMMIT_URL + "?access_token=test-token"),
+            SimpleNamespace(
+                commit_url=HF_COMMIT_URL + "?access_token=test-token",
+                oid=HF_COMMIT_SHA,
+            ),
+        )
+
+        for upload_result in unexpected_results:
+            fake_hub = types.ModuleType("huggingface_hub")
+            api_factory = mock.Mock()
+            api_factory.return_value.upload_folder.return_value = upload_result
+            fake_hub.HfApi = api_factory
+            output = io.StringIO()
+
+            with (
+                self.subTest(upload_result=upload_result),
+                mock.patch.dict(
+                    os.environ,
+                    {"HF_TOKEN": "test-token", "GITHUB_SHA": SOURCE_SHA},
+                    clear=True,
+                ),
+                mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
+                redirect_stdout(output),
+                self.assertRaisesRegex(
+                    SystemExit,
+                    "Hugging Face upload failed; deployment did not complete",
+                ) as error,
+            ):
+                MODULE.main()
+
+            api_factory.assert_called_once_with(token="test-token")
+            self.assertNotIn("Space source uploaded:", output.getvalue())
+            self.assertNotIn("test-token", output.getvalue())
+            self.assertNotIn("test-token", str(error.exception))
+
+    def test_missing_invalid_or_mismatched_commit_oid_is_sanitized(self):
+        unexpected_results = (
+            SimpleNamespace(commit_url=HF_COMMIT_URL),
+            SimpleNamespace(commit_url=HF_COMMIT_URL, oid="not-a-commit"),
+            SimpleNamespace(commit_url=HF_COMMIT_URL, oid="B" * 40),
+            SimpleNamespace(commit_url=HF_COMMIT_URL, oid="c" * 40),
         )
 
         for upload_result in unexpected_results:
