@@ -30,9 +30,21 @@ def main():
     from huggingface_hub import HfApi
 
     try:
-        commit = HfApi(token=token).upload_folder(
+        api = HfApi(token=token)
+        remote_revision = str(
+            api.repo_info(
+                repo_id=SPACE_REPO_ID,
+                repo_type="space",
+                revision="main",
+            ).sha
+        )
+        if not COMMIT_SHA_PATTERN.fullmatch(remote_revision):
+            raise ValueError("unexpected Hugging Face parent revision")
+        commit = api.upload_folder(
             repo_id=SPACE_REPO_ID,
             repo_type="space",
+            revision="main",
+            parent_commit=remote_revision,
             folder_path=str(source),
             allow_patterns=["README.md", "app.py", "requirements.txt"],
             commit_message=f"Sync validated portfolio hub from GitHub {source_sha}",

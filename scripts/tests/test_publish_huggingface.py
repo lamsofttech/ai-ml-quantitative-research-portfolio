@@ -19,6 +19,7 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 SOURCE_SHA = "a" * 40
 HF_COMMIT_SHA = "b" * 40
+HF_PARENT_SHA = "d" * 40
 HF_COMMIT_URL = (
     "https://huggingface.co/spaces/nyakslamo/"
     f"ai-ml-quantitative-research-portfolio/commit/{HF_COMMIT_SHA}"
@@ -38,6 +39,9 @@ class PublishHuggingFaceTests(unittest.TestCase):
     def test_upload_uses_exact_space_source_and_allowlist_without_network(self):
         fake_hub = types.ModuleType("huggingface_hub")
         api_factory = mock.Mock()
+        api_factory.return_value.repo_info.return_value = SimpleNamespace(
+            sha=HF_PARENT_SHA
+        )
         api_factory.return_value.upload_folder.return_value = SimpleNamespace(
             commit_url=HF_COMMIT_URL,
             oid=HF_COMMIT_SHA,
@@ -57,9 +61,16 @@ class PublishHuggingFaceTests(unittest.TestCase):
             MODULE.main()
 
         api_factory.assert_called_once_with(token="test-token")
+        api_factory.return_value.repo_info.assert_called_once_with(
+            repo_id="nyakslamo/ai-ml-quantitative-research-portfolio",
+            repo_type="space",
+            revision="main",
+        )
         api_factory.return_value.upload_folder.assert_called_once_with(
             repo_id="nyakslamo/ai-ml-quantitative-research-portfolio",
             repo_type="space",
+            revision="main",
+            parent_commit=HF_PARENT_SHA,
             folder_path=str(ROOT / "spaces" / "portfolio-hub"),
             allow_patterns=["README.md", "app.py", "requirements.txt"],
             commit_message=f"Sync validated portfolio hub from GitHub {SOURCE_SHA}",
@@ -99,6 +110,9 @@ class PublishHuggingFaceTests(unittest.TestCase):
         for upload_result in unexpected_results:
             fake_hub = types.ModuleType("huggingface_hub")
             api_factory = mock.Mock()
+            api_factory.return_value.repo_info.return_value = SimpleNamespace(
+                sha=HF_PARENT_SHA
+            )
             api_factory.return_value.upload_folder.return_value = upload_result
             fake_hub.HfApi = api_factory
             output = io.StringIO()
@@ -135,6 +149,9 @@ class PublishHuggingFaceTests(unittest.TestCase):
         for upload_result in unexpected_results:
             fake_hub = types.ModuleType("huggingface_hub")
             api_factory = mock.Mock()
+            api_factory.return_value.repo_info.return_value = SimpleNamespace(
+                sha=HF_PARENT_SHA
+            )
             api_factory.return_value.upload_folder.return_value = upload_result
             fake_hub.HfApi = api_factory
             output = io.StringIO()
@@ -156,6 +173,49 @@ class PublishHuggingFaceTests(unittest.TestCase):
                 MODULE.main()
 
             api_factory.assert_called_once_with(token="test-token")
+            self.assertNotIn("Space source uploaded:", output.getvalue())
+            self.assertNotIn("test-token", output.getvalue())
+            self.assertNotIn("test-token", str(error.exception))
+
+    def test_missing_or_invalid_remote_parent_blocks_before_upload(self):
+        unexpected_results = (
+            SimpleNamespace(),
+            SimpleNamespace(sha=None),
+            SimpleNamespace(sha="not-a-sha"),
+            SimpleNamespace(sha="D" * 40),
+            SimpleNamespace(sha="d" * 39),
+        )
+
+        for repo_info in unexpected_results:
+            fake_hub = types.ModuleType("huggingface_hub")
+            api_factory = mock.Mock()
+            api_factory.return_value.repo_info.return_value = repo_info
+            fake_hub.HfApi = api_factory
+            output = io.StringIO()
+
+            with (
+                self.subTest(repo_info=repo_info),
+                mock.patch.dict(
+                    os.environ,
+                    {"HF_TOKEN": "test-token", "GITHUB_SHA": SOURCE_SHA},
+                    clear=True,
+                ),
+                mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
+                redirect_stdout(output),
+                self.assertRaisesRegex(
+                    SystemExit,
+                    "Hugging Face upload failed; deployment did not complete",
+                ) as error,
+            ):
+                MODULE.main()
+
+            api_factory.assert_called_once_with(token="test-token")
+            api_factory.return_value.repo_info.assert_called_once_with(
+                repo_id="nyakslamo/ai-ml-quantitative-research-portfolio",
+                repo_type="space",
+                revision="main",
+            )
+            api_factory.return_value.upload_folder.assert_not_called()
             self.assertNotIn("Space source uploaded:", output.getvalue())
             self.assertNotIn("test-token", output.getvalue())
             self.assertNotIn("test-token", str(error.exception))
@@ -257,6 +317,9 @@ class PublishHuggingFaceTests(unittest.TestCase):
     def test_upload_failure_is_sanitized_and_never_reported_as_success(self):
         fake_hub = types.ModuleType("huggingface_hub")
         api_factory = mock.Mock()
+        api_factory.return_value.repo_info.return_value = SimpleNamespace(
+            sha=HF_PARENT_SHA
+        )
         api_factory.return_value.upload_folder.side_effect = RuntimeError(
             "synthetic client failure containing test-token"
         )
