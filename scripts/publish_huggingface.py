@@ -1,4 +1,5 @@
 """Publish the portfolio hub after validation; never print credentials."""
+import json
 import os
 import re
 from pathlib import Path
@@ -65,6 +66,24 @@ def main():
         f"https://github.com/lamsofttech/ai-ml-quantitative-research-portfolio/commit/{source_sha}"
     )
     print("Upload does not confirm Space build or runtime health; verify those separately.")
+    receipt = {
+        "github_source_sha": source_sha,
+        "hf_commit_sha": commit_oid,
+        "hf_commit_url": commit_url,
+        "hf_parent_sha": remote_revision,
+        "schema_version": 1,
+        "space_repo_id": SPACE_REPO_ID,
+        "stages": {
+            "github_source_validated": True,
+            "hf_upload_returned_commit": True,
+            "runtime_verified": False,
+            "space_build_verified": False,
+        },
+    }
+    print(
+        "Deployment receipt: "
+        + json.dumps(receipt, sort_keys=True, separators=(",", ":"))
+    )
 
 if __name__ == "__main__":
     main()

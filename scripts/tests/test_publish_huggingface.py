@@ -2,6 +2,7 @@
 
 import importlib.util
 import io
+import json
 import os
 import sys
 import tempfile
@@ -137,6 +138,55 @@ class PublishHuggingFaceTests(unittest.TestCase):
             self.assertNotIn("Space source uploaded:", output.getvalue())
             self.assertNotIn("test-token", output.getvalue())
             self.assertNotIn("test-token", str(error.exception))
+
+    def test_success_receipt_is_machine_readable_and_stage_explicit(self):
+        fake_hub = types.ModuleType("huggingface_hub")
+        api_factory = mock.Mock()
+        api_factory.return_value.repo_info.return_value = SimpleNamespace(
+            sha=HF_PARENT_SHA
+        )
+        api_factory.return_value.upload_folder.return_value = SimpleNamespace(
+            commit_url=HF_COMMIT_URL,
+            oid=HF_COMMIT_SHA,
+        )
+        fake_hub.HfApi = api_factory
+        output = io.StringIO()
+
+        with (
+            mock.patch.dict(
+                os.environ,
+                {"HF_TOKEN": "test-token", "GITHUB_SHA": SOURCE_SHA},
+                clear=True,
+            ),
+            mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
+            redirect_stdout(output),
+        ):
+            MODULE.main()
+
+        receipt_line = next(
+            line
+            for line in output.getvalue().splitlines()
+            if line.startswith("Deployment receipt: ")
+        )
+        receipt = json.loads(receipt_line.removeprefix("Deployment receipt: "))
+        self.assertEqual(
+            receipt,
+            {
+                "github_source_sha": SOURCE_SHA,
+                "hf_commit_sha": HF_COMMIT_SHA,
+                "hf_commit_url": HF_COMMIT_URL,
+                "hf_parent_sha": HF_PARENT_SHA,
+                "schema_version": 1,
+                "space_repo_id": "nyakslamo/ai-ml-quantitative-research-portfolio",
+                "stages": {
+                    "github_source_validated": True,
+                    "hf_upload_returned_commit": True,
+                    "runtime_verified": False,
+                    "space_build_verified": False,
+                },
+            },
+        )
+        self.assertNotIn("test-token", receipt_line)
 
     def test_missing_invalid_or_mismatched_commit_oid_is_sanitized(self):
         unexpected_results = (
