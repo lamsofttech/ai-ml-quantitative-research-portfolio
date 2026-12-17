@@ -30,6 +30,7 @@ PUBLISH_PATHS = [
     ".github/workflows/publish-huggingface.yml",
 ]
 EXPECTED_HF_ENV_VALUE = "${{ secrets.HF_TOKEN }}"
+EXPECTED_RECEIPT_ENV_VALUE = "${{ steps.publish.outputs.deployment_receipt }}"
 PUBLISH_INSTALL_COMMAND = (
     'python -m pip install -e "projects/01-numerical-methods[dev]" '
     '-e "projects/02-monte-carlo-option-pricing[dev]" "huggingface_hub>=0.36,<2"'
@@ -322,6 +323,9 @@ def validate_publish_workflow(workflow: object) -> None:
     upload_index, upload = _named_step(
         steps, "Publish Space source", "publish upload", publish
     )
+    receipt_index, receipt = _named_step(
+        steps, "Record deployment receipt", "publish receipt summary", publish
+    )
     if not (
         steps.index(checkout)
         < steps.index(setup)
@@ -329,9 +333,19 @@ def validate_publish_workflow(workflow: object) -> None:
         < install_index
         < validate_index
         < upload_index
+        < receipt_index
     ):
         raise WorkflowContractError(
-            f"{label} must check credentials and validate both projects before upload"
+            f"{label} must validate both projects before upload and record its receipt after upload"
+        )
+
+    if upload.get("id") != "publish":
+        raise WorkflowContractError("publish upload must retain id: publish for receipt output")
+    if _mapping(receipt.get("env"), "publish receipt summary.env") != {
+        "DEPLOYMENT_RECEIPT": EXPECTED_RECEIPT_ENV_VALUE
+    }:
+        raise WorkflowContractError(
+            "publish receipt summary must receive only the upload deployment_receipt output"
         )
 
     for step, step_label in ((credential, "credential check"), (upload, "upload")):
@@ -361,6 +375,21 @@ def validate_publish_workflow(workflow: object) -> None:
         command = step.get("run")
         if not isinstance(command, str) or " ".join(command.split()) != expected:
             raise WorkflowContractError(f"{step_label} must run: {expected}")
+
+    _require_blocking_gate(publish, receipt, "publish receipt summary")
+    receipt_command = receipt.get("run")
+    if not isinstance(receipt_command, str) or not all(
+        marker in receipt_command
+        for marker in (
+            '"$DEPLOYMENT_RECEIPT"',
+            '"$GITHUB_STEP_SUMMARY"',
+            "Space build and runtime require separate verification",
+        )
+    ):
+        raise WorkflowContractError(
+            "publish receipt summary must record the receipt in GITHUB_STEP_SUMMARY and "
+            "separate upload evidence from build and runtime verification"
+        )
 
 
 def _load_yaml(path: Path) -> object:

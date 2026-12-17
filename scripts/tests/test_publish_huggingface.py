@@ -188,6 +188,43 @@ class PublishHuggingFaceTests(unittest.TestCase):
         )
         self.assertNotIn("test-token", receipt_line)
 
+    def test_success_receipt_is_written_to_github_output_without_token(self):
+        fake_hub = types.ModuleType("huggingface_hub")
+        api_factory = mock.Mock()
+        api_factory.return_value.repo_info.return_value = SimpleNamespace(
+            sha=HF_PARENT_SHA
+        )
+        api_factory.return_value.upload_folder.return_value = SimpleNamespace(
+            commit_url=HF_COMMIT_URL,
+            oid=HF_COMMIT_SHA,
+        )
+        fake_hub.HfApi = api_factory
+
+        with tempfile.TemporaryDirectory() as tmp:
+            github_output = Path(tmp) / "github-output"
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "HF_TOKEN": "test-token",
+                        "GITHUB_SHA": SOURCE_SHA,
+                        "GITHUB_OUTPUT": str(github_output),
+                    },
+                    clear=True,
+                ),
+                mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}),
+            ):
+                MODULE.main()
+
+            output_line = github_output.read_text(encoding="utf-8").strip()
+            self.assertTrue(output_line.startswith("deployment_receipt="))
+            receipt = json.loads(output_line.removeprefix("deployment_receipt="))
+            self.assertEqual(receipt["github_source_sha"], SOURCE_SHA)
+            self.assertEqual(receipt["hf_commit_sha"], HF_COMMIT_SHA)
+            self.assertFalse(receipt["stages"]["space_build_verified"])
+            self.assertFalse(receipt["stages"]["runtime_verified"])
+            self.assertNotIn("test-token", output_line)
+
     def test_missing_invalid_or_mismatched_commit_oid_is_sanitized(self):
         unexpected_results = (
             SimpleNamespace(commit_url=HF_COMMIT_URL),

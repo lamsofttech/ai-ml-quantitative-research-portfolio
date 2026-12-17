@@ -47,7 +47,11 @@ class WorkflowContractTests(unittest.TestCase):
             MODULE.validate_publish_workflow(self.publish)
 
     def test_publish_upload_requires_repository_secret_handoff(self):
-        upload = self.publish["jobs"]["publish"]["steps"][-1]
+        upload = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Publish Space source"
+        )
         upload["env"]["HF_TOKEN"] = "plain-text-token"
         with self.assertRaisesRegex(ValueError, "from repository secrets"):
             MODULE.validate_publish_workflow(self.publish)
@@ -77,9 +81,30 @@ class WorkflowContractTests(unittest.TestCase):
             MODULE.validate_publish_workflow(self.publish)
 
     def test_publish_upload_cannot_suppress_failures(self):
-        upload = self.publish["jobs"]["publish"]["steps"][-1]
+        upload = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Publish Space source"
+        )
         upload["continue-on-error"] = True
         with self.assertRaisesRegex(ValueError, "step must remain a blocking gate"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_receipt_must_use_upload_step_output(self):
+        steps = self.publish["jobs"]["publish"]["steps"]
+        upload = next(step for step in steps if step.get("name") == "Publish Space source")
+        upload["id"] = "renamed"
+        with self.assertRaisesRegex(ValueError, "id: publish"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_receipt_must_reach_job_summary_with_stage_caveat(self):
+        receipt = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Record deployment receipt"
+        )
+        receipt["run"] = 'echo "$DEPLOYMENT_RECEIPT"'
+        with self.assertRaisesRegex(ValueError, "GITHUB_STEP_SUMMARY"):
             MODULE.validate_publish_workflow(self.publish)
 
     def test_publish_deployments_cannot_cancel_in_progress(self):

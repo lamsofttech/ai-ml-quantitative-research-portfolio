@@ -80,10 +80,12 @@ def main():
             "space_build_verified": False,
         },
     }
-    print(
-        "Deployment receipt: "
-        + json.dumps(receipt, sort_keys=True, separators=(",", ":"))
-    )
+    receipt_json = json.dumps(receipt, sort_keys=True, separators=(",", ":"))
+    print("Deployment receipt: " + receipt_json)
+    github_output = os.environ.get("GITHUB_OUTPUT")
+    if github_output:
+        with Path(github_output).open("a", encoding="utf-8") as output_file:
+            output_file.write(f"deployment_receipt={receipt_json}\n")
 
 if __name__ == "__main__":
     main()
