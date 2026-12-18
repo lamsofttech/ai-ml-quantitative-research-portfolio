@@ -45,6 +45,17 @@ PUBLISH_CREDENTIAL_COMMAND = (
     'echo "::error::Add the HF_TOKEN repository Actions secret with write access to '
     'the portfolio Space." exit 1 fi'
 )
+PUBLISH_RECEIPT_SUMMARY_COMMAND = (
+    "{ "
+    "echo '## Hugging Face deployment receipt' "
+    "echo "
+    "echo '```json' "
+    'echo "$DEPLOYMENT_RECEIPT" '
+    "echo '```' "
+    "echo "
+    "echo 'Upload receipt only; Space build and runtime require separate verification.' "
+    '} >> "$GITHUB_STEP_SUMMARY"'
+)
 
 
 class WorkflowContractError(ValueError):
@@ -370,27 +381,12 @@ def validate_publish_workflow(workflow: object) -> None:
         (install, PUBLISH_INSTALL_COMMAND, "publish install"),
         (validate, PUBLISH_VALIDATE_COMMAND, "publish validation"),
         (upload, "python scripts/publish_huggingface.py", "publish upload"),
+        (receipt, PUBLISH_RECEIPT_SUMMARY_COMMAND, "publish receipt summary"),
     )
     for step, expected, step_label in expected_commands:
         command = step.get("run")
         if not isinstance(command, str) or " ".join(command.split()) != expected:
             raise WorkflowContractError(f"{step_label} must run: {expected}")
-
-    _require_blocking_gate(publish, receipt, "publish receipt summary")
-    receipt_command = receipt.get("run")
-    if not isinstance(receipt_command, str) or not all(
-        marker in receipt_command
-        for marker in (
-            '"$DEPLOYMENT_RECEIPT"',
-            '"$GITHUB_STEP_SUMMARY"',
-            "Space build and runtime require separate verification",
-        )
-    ):
-        raise WorkflowContractError(
-            "publish receipt summary must record the receipt in GITHUB_STEP_SUMMARY and "
-            "separate upload evidence from build and runtime verification"
-        )
-
 
 def _load_yaml(path: Path) -> object:
     return yaml.safe_load(path.read_text(encoding="utf-8"))

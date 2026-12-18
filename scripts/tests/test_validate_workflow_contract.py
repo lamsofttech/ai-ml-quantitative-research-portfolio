@@ -107,6 +107,19 @@ class WorkflowContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "GITHUB_STEP_SUMMARY"):
             MODULE.validate_publish_workflow(self.publish)
 
+    def test_publish_receipt_summary_append_cannot_be_disconnected(self):
+        receipt = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Record deployment receipt"
+        )
+        receipt["run"] = receipt["run"].replace(
+            '} >> "$GITHUB_STEP_SUMMARY"',
+            '} # "$GITHUB_STEP_SUMMARY"',
+        )
+        with self.assertRaisesRegex(ValueError, "publish receipt summary must run"):
+            MODULE.validate_publish_workflow(self.publish)
+
     def test_publish_deployments_cannot_cancel_in_progress(self):
         self.publish["concurrency"]["cancel-in-progress"] = True
         with self.assertRaisesRegex(ValueError, "without cancelling one in progress"):
