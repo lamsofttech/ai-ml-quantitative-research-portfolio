@@ -114,7 +114,7 @@ NEVILLE_DOWNLOADS_NOTE = """
 """
 
 
-def _parse_floats(raw: str) -> list[float]:
+def _parse_floats(raw: str) -> list[str]:
     return [chunk.strip() for chunk in raw.split(",") if chunk.strip() != ""]
 
 
@@ -129,10 +129,6 @@ def run_neville(x_text, y_text, target_text):
             f"### Input error\n\n**{exc}**\n\nCorrect the values above and press Calculate again."
         )
         return error_md, None, "", None
-    except Exception as exc:  # malformed number text
-        error_md = f"### Input error\n\nCould not read the values above as numbers: **{exc}**"
-        return error_md, None, "", None
-
     estimate_md = (
         f"### Result\n\n**f({target:g}) ≈ {result.estimate:.10f}**\n\n"
         f"({len(result.steps)} calculations total: {len(x_values)} initial values Q[i,0] "

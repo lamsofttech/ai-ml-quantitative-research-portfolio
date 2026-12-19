@@ -37,6 +37,28 @@ jobs:
           python -m pytest projects/01-numerical-methods/tests projects/02-monte-carlo-option-pricing/tests
           python -m compileall -q spaces/portfolio-hub scripts/publish_huggingface.py
       - name: Publish Space source
+        id: publish
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python scripts/publish_huggingface.py
+      - name: Record deployment receipt
+        env:
+          DEPLOYMENT_RECEIPT: ${{ steps.publish.outputs.deployment_receipt }}
+        run: |
+          if [ -z "$DEPLOYMENT_RECEIPT" ]; then
+            echo "::error::Deployment receipt output is missing."
+            exit 1
+          fi
+          if ! python -c 'import json, os; json.loads(os.environ["DEPLOYMENT_RECEIPT"])' 2>/dev/null; then
+            echo "::error::Deployment receipt output must be valid JSON."
+            exit 1
+          fi
+          {
+            echo '## Hugging Face deployment receipt'
+            echo
+            echo '```json'
+            echo "$DEPLOYMENT_RECEIPT"
+            echo '```'
+            echo
+            echo 'Upload receipt only; Space build and runtime require separate verification.'
+          } >> "$GITHUB_STEP_SUMMARY"

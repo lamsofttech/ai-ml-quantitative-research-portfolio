@@ -2,6 +2,7 @@
 
 import copy
 import importlib.util
+import os
 import subprocess
 import sys
 import tempfile
@@ -47,7 +48,11 @@ class WorkflowContractTests(unittest.TestCase):
             MODULE.validate_publish_workflow(self.publish)
 
     def test_publish_upload_requires_repository_secret_handoff(self):
-        upload = self.publish["jobs"]["publish"]["steps"][-1]
+        upload = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Publish Space source"
+        )
         upload["env"]["HF_TOKEN"] = "plain-text-token"
         with self.assertRaisesRegex(ValueError, "from repository secrets"):
             MODULE.validate_publish_workflow(self.publish)
@@ -77,10 +82,111 @@ class WorkflowContractTests(unittest.TestCase):
             MODULE.validate_publish_workflow(self.publish)
 
     def test_publish_upload_cannot_suppress_failures(self):
-        upload = self.publish["jobs"]["publish"]["steps"][-1]
+        upload = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Publish Space source"
+        )
         upload["continue-on-error"] = True
         with self.assertRaisesRegex(ValueError, "step must remain a blocking gate"):
             MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_receipt_must_use_upload_step_output(self):
+        steps = self.publish["jobs"]["publish"]["steps"]
+        upload = next(step for step in steps if step.get("name") == "Publish Space source")
+        upload["id"] = "renamed"
+        with self.assertRaisesRegex(ValueError, "id: publish"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_receipt_must_reach_job_summary_with_stage_caveat(self):
+        receipt = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Record deployment receipt"
+        )
+        receipt["run"] = 'echo "$DEPLOYMENT_RECEIPT"'
+        with self.assertRaisesRegex(ValueError, "GITHUB_STEP_SUMMARY"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_receipt_summary_append_cannot_be_disconnected(self):
+        receipt = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Record deployment receipt"
+        )
+        receipt["run"] = receipt["run"].replace(
+            '} >> "$GITHUB_STEP_SUMMARY"',
+            '} # "$GITHUB_STEP_SUMMARY"',
+        )
+        with self.assertRaisesRegex(ValueError, "publish receipt summary must run"):
+            MODULE.validate_publish_workflow(self.publish)
+
+    def test_publish_receipt_summary_rejects_missing_or_invalid_json(self):
+        receipt = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Record deployment receipt"
+        )
+        cases = (
+            ("", "Deployment receipt output is missing."),
+            ('{"token":"test-token"', "Deployment receipt output must be valid JSON."),
+        )
+        for value, expected_error in cases:
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
+                summary = Path(directory) / "summary.md"
+                env = os.environ.copy()
+                env.update(
+                    {
+                        "DEPLOYMENT_RECEIPT": value,
+                        "GITHUB_STEP_SUMMARY": str(summary),
+                    }
+                )
+                result = subprocess.run(
+                    ["bash", "-euo", "pipefail", "-c", receipt["run"]],
+                    cwd=ROOT,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected_error, result.stdout)
+                self.assertNotIn("test-token", result.stdout + result.stderr)
+                self.assertFalse(summary.exists())
+
+    def test_publish_receipt_summary_records_valid_json_and_stage_caveat(self):
+        receipt = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Record deployment receipt"
+        )
+        value = (
+            '{"schema_version":1,"stages":{"space_build_verified":false,'
+            '"runtime_verified":false}}'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            summary = Path(directory) / "summary.md"
+            env = os.environ.copy()
+            env.update(
+                {
+                    "DEPLOYMENT_RECEIPT": value,
+                    "GITHUB_STEP_SUMMARY": str(summary),
+                }
+            )
+            result = subprocess.run(
+                ["bash", "-euo", "pipefail", "-c", receipt["run"]],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            content = summary.read_text(encoding="utf-8")
+            self.assertIn(value, content)
+            self.assertIn(
+                "Space build and runtime require separate verification.", content
+            )
 
     def test_publish_deployments_cannot_cancel_in_progress(self):
         self.publish["concurrency"]["cancel-in-progress"] = True
