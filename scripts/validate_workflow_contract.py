@@ -46,6 +46,16 @@ PUBLISH_CREDENTIAL_COMMAND = (
     'the portfolio Space." exit 1 fi'
 )
 PUBLISH_RECEIPT_SUMMARY_COMMAND = (
+    'if [ -z "$DEPLOYMENT_RECEIPT" ]; then '
+    'echo "::error::Deployment receipt output is missing." '
+    "exit 1 "
+    "fi "
+    "if ! python -c "
+    "'import json, os; json.loads(os.environ[\"DEPLOYMENT_RECEIPT\"])' "
+    "2>/dev/null; then "
+    'echo "::error::Deployment receipt output must be valid JSON." '
+    "exit 1 "
+    "fi "
     "{ "
     "echo '## Hugging Face deployment receipt' "
     "echo "
