@@ -1,4 +1,5 @@
 """Publish the portfolio hub after validation; never print credentials."""
+import argparse
 import json
 import os
 import re
@@ -7,6 +8,71 @@ from pathlib import Path
 SPACE_REPO_ID = "nyakslamo/ai-ml-quantitative-research-portfolio"
 COMMIT_SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
 SPACE_COMMIT_URL_PREFIX = f"https://huggingface.co/spaces/{SPACE_REPO_ID}/commit/"
+RECEIPT_KEYS = {
+    "github_source_sha",
+    "hf_commit_sha",
+    "hf_commit_url",
+    "hf_parent_sha",
+    "schema_version",
+    "space_repo_id",
+    "stages",
+}
+RECEIPT_STAGES = {
+    "github_source_validated": True,
+    "hf_upload_returned_commit": True,
+    "runtime_verified": False,
+    "space_build_verified": False,
+}
+
+
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    value: dict[str, object] = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("deployment receipt contains a duplicate key")
+        value[key] = item
+    return value
+
+
+def validate_deployment_receipt(
+    receipt_json: str, expected_github_sha: str
+) -> dict[str, object]:
+    """Validate the upload receipt before it becomes durable workflow evidence."""
+    if not COMMIT_SHA_PATTERN.fullmatch(expected_github_sha):
+        raise ValueError("expected GitHub source revision is invalid")
+    try:
+        receipt = json.loads(receipt_json, object_pairs_hook=_unique_object)
+    except (json.JSONDecodeError, TypeError, ValueError) as error:
+        raise ValueError("deployment receipt is not unambiguous JSON") from error
+    if not isinstance(receipt, dict) or set(receipt) != RECEIPT_KEYS:
+        raise ValueError("deployment receipt fields do not match schema version 1")
+    if (
+        type(receipt["schema_version"]) is not int
+        or receipt["schema_version"] != 1
+        or receipt["space_repo_id"] != SPACE_REPO_ID
+    ):
+        raise ValueError("deployment receipt identity does not match schema version 1")
+    if receipt["github_source_sha"] != expected_github_sha:
+        raise ValueError("deployment receipt does not match the workflow source revision")
+    for key in ("github_source_sha", "hf_commit_sha", "hf_parent_sha"):
+        value = receipt[key]
+        if not isinstance(value, str) or not COMMIT_SHA_PATTERN.fullmatch(value):
+            raise ValueError(f"deployment receipt {key} is invalid")
+    if receipt["hf_commit_url"] != (
+        SPACE_COMMIT_URL_PREFIX + str(receipt["hf_commit_sha"])
+    ):
+        raise ValueError("deployment receipt commit URL and revision disagree")
+    stages = receipt["stages"]
+    if (
+        not isinstance(stages, dict)
+        or set(stages) != set(RECEIPT_STAGES)
+        or any(
+            type(stages[key]) is not bool or stages[key] is not expected
+            for key, expected in RECEIPT_STAGES.items()
+        )
+    ):
+        raise ValueError("deployment receipt stage claims are invalid")
+    return receipt
 
 
 def main():
@@ -73,12 +139,7 @@ def main():
         "hf_parent_sha": remote_revision,
         "schema_version": 1,
         "space_repo_id": SPACE_REPO_ID,
-        "stages": {
-            "github_source_validated": True,
-            "hf_upload_returned_commit": True,
-            "runtime_verified": False,
-            "space_build_verified": False,
-        },
+        "stages": RECEIPT_STAGES.copy(),
     }
     receipt_json = json.dumps(receipt, sort_keys=True, separators=(",", ":"))
     print("Deployment receipt: " + receipt_json)
@@ -87,5 +148,27 @@ def main():
         with Path(github_output).open("a", encoding="utf-8") as output_file:
             output_file.write(f"deployment_receipt={receipt_json}\n")
 
-if __name__ == "__main__":
+
+def cli(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--validate-receipt",
+        action="store_true",
+        help="validate DEPLOYMENT_RECEIPT against EXPECTED_GITHUB_SHA without uploading",
+    )
+    args = parser.parse_args(argv)
+    if args.validate_receipt:
+        try:
+            validate_deployment_receipt(
+                os.environ.get("DEPLOYMENT_RECEIPT", ""),
+                os.environ.get("EXPECTED_GITHUB_SHA", ""),
+            )
+        except ValueError:
+            return 2
+        return 0
     main()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(cli())

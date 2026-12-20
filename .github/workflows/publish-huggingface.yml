@@ -44,13 +44,14 @@ jobs:
       - name: Record deployment receipt
         env:
           DEPLOYMENT_RECEIPT: ${{ steps.publish.outputs.deployment_receipt }}
+          EXPECTED_GITHUB_SHA: ${{ github.sha }}
         run: |
           if [ -z "$DEPLOYMENT_RECEIPT" ]; then
             echo "::error::Deployment receipt output is missing."
             exit 1
           fi
-          if ! python -c 'import json, os; json.loads(os.environ["DEPLOYMENT_RECEIPT"])' 2>/dev/null; then
-            echo "::error::Deployment receipt output must be valid JSON."
+          if ! python scripts/publish_huggingface.py --validate-receipt; then
+            echo "::error::Deployment receipt failed schema validation."
             exit 1
           fi
           {

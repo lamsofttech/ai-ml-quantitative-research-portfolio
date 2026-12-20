@@ -2,6 +2,7 @@
 
 import copy
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -12,6 +13,30 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+SOURCE_SHA = "a" * 40
+HF_COMMIT_SHA = "b" * 40
+HF_PARENT_SHA = "d" * 40
+VALID_RECEIPT = json.dumps(
+    {
+        "github_source_sha": SOURCE_SHA,
+        "hf_commit_sha": HF_COMMIT_SHA,
+        "hf_commit_url": (
+            "https://huggingface.co/spaces/nyakslamo/"
+            "ai-ml-quantitative-research-portfolio/commit/" + HF_COMMIT_SHA
+        ),
+        "hf_parent_sha": HF_PARENT_SHA,
+        "schema_version": 1,
+        "space_repo_id": "nyakslamo/ai-ml-quantitative-research-portfolio",
+        "stages": {
+            "github_source_validated": True,
+            "hf_upload_returned_commit": True,
+            "runtime_verified": False,
+            "space_build_verified": False,
+        },
+    },
+    sort_keys=True,
+    separators=(",", ":"),
+)
 SCRIPT = ROOT / "scripts" / "validate_workflow_contract.py"
 SPEC = importlib.util.spec_from_file_location("validate_workflow_contract", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
@@ -98,6 +123,16 @@ class WorkflowContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "id: publish"):
             MODULE.validate_publish_workflow(self.publish)
 
+    def test_publish_receipt_must_bind_workflow_source_sha(self):
+        receipt = next(
+            step
+            for step in self.publish["jobs"]["publish"]["steps"]
+            if step.get("name") == "Record deployment receipt"
+        )
+        receipt["env"]["EXPECTED_GITHUB_SHA"] = "${{ github.ref }}"
+        with self.assertRaisesRegex(ValueError, "workflow GitHub SHA"):
+            MODULE.validate_publish_workflow(self.publish)
+
     def test_publish_receipt_must_reach_job_summary_with_stage_caveat(self):
         receipt = next(
             step
@@ -129,7 +164,14 @@ class WorkflowContractTests(unittest.TestCase):
         )
         cases = (
             ("", "Deployment receipt output is missing."),
-            ('{"token":"test-token"', "Deployment receipt output must be valid JSON."),
+            (
+                '{"token":"test-token"',
+                "Deployment receipt failed schema validation.",
+            ),
+            (
+                '{"token":"test-token"}',
+                "Deployment receipt failed schema validation.",
+            ),
         )
         for value, expected_error in cases:
             with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
@@ -138,6 +180,7 @@ class WorkflowContractTests(unittest.TestCase):
                 env.update(
                     {
                         "DEPLOYMENT_RECEIPT": value,
+                        "EXPECTED_GITHUB_SHA": SOURCE_SHA,
                         "GITHUB_STEP_SUMMARY": str(summary),
                     }
                 )
@@ -160,16 +203,14 @@ class WorkflowContractTests(unittest.TestCase):
             for step in self.publish["jobs"]["publish"]["steps"]
             if step.get("name") == "Record deployment receipt"
         )
-        value = (
-            '{"schema_version":1,"stages":{"space_build_verified":false,'
-            '"runtime_verified":false}}'
-        )
+        value = VALID_RECEIPT
         with tempfile.TemporaryDirectory() as directory:
             summary = Path(directory) / "summary.md"
             env = os.environ.copy()
             env.update(
                 {
                     "DEPLOYMENT_RECEIPT": value,
+                    "EXPECTED_GITHUB_SHA": SOURCE_SHA,
                     "GITHUB_STEP_SUMMARY": str(summary),
                 }
             )

@@ -31,6 +31,7 @@ PUBLISH_PATHS = [
 ]
 EXPECTED_HF_ENV_VALUE = "${{ secrets.HF_TOKEN }}"
 EXPECTED_RECEIPT_ENV_VALUE = "${{ steps.publish.outputs.deployment_receipt }}"
+EXPECTED_GITHUB_SHA_VALUE = "${{ github.sha }}"
 PUBLISH_INSTALL_COMMAND = (
     'python -m pip install -e "projects/01-numerical-methods[dev]" '
     '-e "projects/02-monte-carlo-option-pricing[dev]" "huggingface_hub>=0.36,<2"'
@@ -50,10 +51,8 @@ PUBLISH_RECEIPT_SUMMARY_COMMAND = (
     'echo "::error::Deployment receipt output is missing." '
     "exit 1 "
     "fi "
-    "if ! python -c "
-    "'import json, os; json.loads(os.environ[\"DEPLOYMENT_RECEIPT\"])' "
-    "2>/dev/null; then "
-    'echo "::error::Deployment receipt output must be valid JSON." '
+    "if ! python scripts/publish_huggingface.py --validate-receipt; then "
+    'echo "::error::Deployment receipt failed schema validation." '
     "exit 1 "
     "fi "
     "{ "
@@ -363,10 +362,11 @@ def validate_publish_workflow(workflow: object) -> None:
     if upload.get("id") != "publish":
         raise WorkflowContractError("publish upload must retain id: publish for receipt output")
     if _mapping(receipt.get("env"), "publish receipt summary.env") != {
-        "DEPLOYMENT_RECEIPT": EXPECTED_RECEIPT_ENV_VALUE
+        "DEPLOYMENT_RECEIPT": EXPECTED_RECEIPT_ENV_VALUE,
+        "EXPECTED_GITHUB_SHA": EXPECTED_GITHUB_SHA_VALUE,
     }:
         raise WorkflowContractError(
-            "publish receipt summary must receive only the upload deployment_receipt output"
+            "publish receipt summary must receive only the upload receipt and workflow GitHub SHA"
         )
 
     for step, step_label in ((credential, "credential check"), (upload, "upload")):

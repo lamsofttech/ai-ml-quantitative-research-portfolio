@@ -8,7 +8,7 @@ import sys
 import tempfile
 import types
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -27,7 +27,96 @@ HF_COMMIT_URL = (
 )
 
 
+def receipt_json(**overrides):
+    receipt = {
+        "github_source_sha": SOURCE_SHA,
+        "hf_commit_sha": HF_COMMIT_SHA,
+        "hf_commit_url": HF_COMMIT_URL,
+        "hf_parent_sha": HF_PARENT_SHA,
+        "schema_version": 1,
+        "space_repo_id": "nyakslamo/ai-ml-quantitative-research-portfolio",
+        "stages": {
+            "github_source_validated": True,
+            "hf_upload_returned_commit": True,
+            "runtime_verified": False,
+            "space_build_verified": False,
+        },
+    }
+    receipt.update(overrides)
+    return json.dumps(receipt, sort_keys=True, separators=(",", ":"))
+
+
 class PublishHuggingFaceTests(unittest.TestCase):
+    def test_receipt_validator_accepts_exact_schema(self):
+        self.assertEqual(
+            MODULE.validate_deployment_receipt(receipt_json(), SOURCE_SHA),
+            json.loads(receipt_json()),
+        )
+
+    def test_receipt_validator_rejects_ambiguous_or_mismatched_evidence(self):
+        cases = (
+            ("", SOURCE_SHA),
+            ("null", SOURCE_SHA),
+            ("{}", SOURCE_SHA),
+            ('{"schema_version":1,"schema_version":1}', SOURCE_SHA),
+            (receipt_json(extra_field="test-token"), SOURCE_SHA),
+            (receipt_json(github_source_sha="c" * 40), SOURCE_SHA),
+            (receipt_json(hf_commit_sha="not-a-sha"), SOURCE_SHA),
+            (receipt_json(hf_parent_sha="D" * 40), SOURCE_SHA),
+            (receipt_json(hf_commit_url="https://example.com/test-token"), SOURCE_SHA),
+            (receipt_json(space_repo_id="another/space"), SOURCE_SHA),
+            (receipt_json(schema_version=True), SOURCE_SHA),
+            (
+                receipt_json(
+                    stages={
+                        "github_source_validated": True,
+                        "hf_upload_returned_commit": True,
+                        "runtime_verified": True,
+                        "space_build_verified": False,
+                    }
+                ),
+                SOURCE_SHA,
+            ),
+            (
+                receipt_json(
+                    stages={
+                        "github_source_validated": 1,
+                        "hf_upload_returned_commit": 1,
+                        "runtime_verified": 0,
+                        "space_build_verified": 0,
+                    }
+                ),
+                SOURCE_SHA,
+            ),
+            (receipt_json(), "not-a-sha"),
+        )
+
+        for value, expected_source in cases:
+            with self.subTest(value=value, expected_source=expected_source):
+                with self.assertRaises(ValueError) as error:
+                    MODULE.validate_deployment_receipt(value, expected_source)
+                self.assertNotIn("test-token", str(error.exception))
+
+    def test_receipt_validation_cli_is_credential_safe(self):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            mock.patch.dict(
+                os.environ,
+                {
+                    "DEPLOYMENT_RECEIPT": '{"token":"test-token"}',
+                    "EXPECTED_GITHUB_SHA": SOURCE_SHA,
+                },
+                clear=True,
+            ),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            result = MODULE.cli(["--validate-receipt"])
+
+        self.assertEqual(result, 2)
+        self.assertNotIn("test-token", stdout.getvalue() + stderr.getvalue())
+
     def test_missing_token_blocks_before_optional_client_import(self):
         with (
             mock.patch.dict(os.environ, {}, clear=True),
