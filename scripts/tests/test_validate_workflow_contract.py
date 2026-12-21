@@ -372,6 +372,43 @@ class WorkflowContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "job must not be conditionally disabled"):
             MODULE.validate_security_workflow(self.security)
 
+    def test_dependency_audit_matrix_cannot_omit_a_project(self):
+        self.security["jobs"]["dependency-audit"]["strategy"]["matrix"][
+            "project"
+        ].pop()
+        with self.assertRaisesRegex(ValueError, "Projects 01 and 02 independently"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_dependency_audit_must_pin_pip_audit(self):
+        install = next(
+            step
+            for step in self.security["jobs"]["dependency-audit"]["steps"]
+            if "pip install pip-audit" in step.get("run", "")
+        )
+        install["run"] = "python -m pip install pip-audit"
+        with self.assertRaisesRegex(ValueError, "pip-audit==2.9.0"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_dependency_audit_must_resolve_strictly(self):
+        audit = next(
+            step
+            for step in self.security["jobs"]["dependency-audit"]["steps"]
+            if "python -m pip_audit" in step.get("run", "")
+        )
+        audit["run"] = audit["run"].replace("--strict ", "")
+        with self.assertRaisesRegex(ValueError, "--strict"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_dependency_audit_cannot_suppress_failures(self):
+        audit = next(
+            step
+            for step in self.security["jobs"]["dependency-audit"]["steps"]
+            if "python -m pip_audit" in step.get("run", "")
+        )
+        audit["continue-on-error"] = True
+        with self.assertRaisesRegex(ValueError, "step must remain a blocking gate"):
+            MODULE.validate_security_workflow(self.security)
+
     def test_cli_valid_in_normal_and_optimized_python(self):
         for flags in ([], ["-O"]):
             result = subprocess.run(

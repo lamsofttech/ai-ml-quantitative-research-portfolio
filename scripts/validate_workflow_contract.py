@@ -24,6 +24,11 @@ BANDIT_PATHS = [
     "scripts",
 ]
 WEEKLY_SECURITY_CRON = "23 14 * * 1"
+PIP_AUDIT_VERSION = "2.9.0"
+PIP_AUDIT_INSTALL_COMMAND = f"python -m pip install pip-audit=={PIP_AUDIT_VERSION}"
+PIP_AUDIT_COMMAND = (
+    'python -m pip_audit --strict --progress-spinner off "${{ matrix.project }}"'
+)
 PUBLISH_PATHS = [
     "spaces/portfolio-hub/**",
     "scripts/publish_huggingface.py",
@@ -250,7 +255,7 @@ def validate_ci_workflow(workflow: object) -> None:
 
 
 def validate_security_workflow(workflow: object) -> None:
-    """Raise WorkflowContractError when required Bandit coverage is missing."""
+    """Raise WorkflowContractError when required security coverage is missing."""
     workflow = _mapping(workflow, "Security workflow")
     _require_triggers(workflow, "Security workflow", weekly_security=True)
     _require_read_only_permissions(workflow, "Security workflow")
@@ -289,6 +294,34 @@ def validate_security_workflow(workflow: object) -> None:
             "bandit scan must cover production Projects 01/02, apps, Space and scripts; "
             "exclude scripts/tests; and fail at medium severity"
         )
+
+    audit = _mapping(
+        jobs.get("dependency-audit"), "Security workflow.jobs.dependency-audit"
+    )
+    if audit.get("runs-on") != "ubuntu-latest":
+        raise WorkflowContractError("dependency-audit job must run on ubuntu-latest")
+    audit_strategy = _mapping(audit.get("strategy"), "dependency-audit job.strategy")
+    if audit_strategy.get("fail-fast") is not False:
+        raise WorkflowContractError("dependency-audit job.strategy.fail-fast must be false")
+    audit_matrix = _mapping(
+        audit_strategy.get("matrix"), "dependency-audit job.strategy.matrix"
+    )
+    _reject_matrix_exclusions(audit_matrix, "dependency-audit matrix")
+    if set(audit_matrix) != {"project"} or set(audit_matrix.get("project", [])) != PROJECTS:
+        raise WorkflowContractError(
+            "dependency-audit matrix must cover Projects 01 and 02 independently"
+        )
+    audit_steps = _steps(audit, "Security workflow.jobs.dependency-audit")
+    _require_action(audit_steps, "actions/checkout@v4", "dependency-audit job", audit)
+    audit_setup = _require_action(
+        audit_steps, "actions/setup-python@v5", "dependency-audit job", audit
+    )
+    if _mapping(audit_setup.get("with"), "dependency-audit setup-python.with").get(
+        "python-version"
+    ) != "3.12":
+        raise WorkflowContractError("dependency-audit job must use Python 3.12")
+    _require_command(audit_steps, PIP_AUDIT_INSTALL_COMMAND, "dependency-audit job", audit)
+    _require_command(audit_steps, PIP_AUDIT_COMMAND, "dependency-audit job", audit)
 
 
 def validate_publish_workflow(workflow: object) -> None:
@@ -423,8 +456,8 @@ def main() -> int:
         return 2
     print(
         "Workflow contract valid: CI/Security triggers, weekly Security schedule, "
-        "3 Python versions, 2 projects, 2 Docker contexts, provenance, Bandit and "
-        "scoped Hugging Face publishing"
+        "3 Python versions, 2 projects, 2 Docker contexts, provenance, Bandit, "
+        "dependency auditing and scoped Hugging Face publishing"
     )
     return 0
 
