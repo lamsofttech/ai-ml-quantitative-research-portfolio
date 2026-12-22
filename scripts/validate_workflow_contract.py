@@ -1,6 +1,7 @@
 """Validate the repository's CI, security and deployment workflow contracts."""
 
 import argparse
+import json
 import shlex
 import sys
 from pathlib import Path
@@ -29,6 +30,32 @@ PIP_AUDIT_INSTALL_COMMAND = f"python -m pip install pip-audit=={PIP_AUDIT_VERSIO
 PIP_AUDIT_COMMAND = (
     'python -m pip_audit --strict --progress-spinner off "${{ matrix.project }}"'
 )
+DETECT_SECRETS_VERSION = "1.5.0"
+DETECT_SECRETS_INSTALL_COMMAND = (
+    f"python -m pip install detect-secrets=={DETECT_SECRETS_VERSION}"
+)
+DETECT_SECRETS_SCAN_COMMAND = (
+    "git ls-files -z | xargs -0 -r detect-secrets-hook "
+    "--baseline .secrets.baseline --no-verify --"
+)
+REQUIRED_SECRET_DETECTORS = {
+    "AWSKeyDetector",
+    "GitHubTokenDetector",
+    "KeywordDetector",
+    "OpenAIDetector",
+    "PrivateKeyDetector",
+}
+DISABLED_ENTROPY_DETECTORS = {
+    "Base64HighEntropyString",
+    "HexHighEntropyString",
+}
+REVIEWED_SECRET_FALSE_POSITIVE = {
+    "type": "Secret Keyword",
+    "filename": "portfolio/agent-state.json",
+    "hashed_secret": "d8c98ed2d4316037dcfabe8a999fd41452c6faf9",  # pragma: allowlist secret
+    "is_verified": False,
+    "is_secret": False,
+}
 PUBLISH_PATHS = [
     "spaces/portfolio-hub/**",
     "scripts/publish_huggingface.py",
@@ -323,6 +350,66 @@ def validate_security_workflow(workflow: object) -> None:
     _require_command(audit_steps, PIP_AUDIT_INSTALL_COMMAND, "dependency-audit job", audit)
     _require_command(audit_steps, PIP_AUDIT_COMMAND, "dependency-audit job", audit)
 
+    secret_scan = _mapping(jobs.get("secret-scan"), "Security workflow.jobs.secret-scan")
+    if secret_scan.get("runs-on") != "ubuntu-latest":
+        raise WorkflowContractError("secret-scan job must run on ubuntu-latest")
+    secret_steps = _steps(secret_scan, "Security workflow.jobs.secret-scan")
+    _require_action(secret_steps, "actions/checkout@v4", "secret-scan job", secret_scan)
+    secret_setup = _require_action(
+        secret_steps, "actions/setup-python@v5", "secret-scan job", secret_scan
+    )
+    if _mapping(secret_setup.get("with"), "secret-scan setup-python.with").get(
+        "python-version"
+    ) != "3.12":
+        raise WorkflowContractError("secret-scan job must use Python 3.12")
+    _require_command(
+        secret_steps, DETECT_SECRETS_INSTALL_COMMAND, "secret-scan job", secret_scan
+    )
+    _require_command(
+        secret_steps, DETECT_SECRETS_SCAN_COMMAND, "secret-scan job", secret_scan
+    )
+
+
+def validate_secret_baseline(baseline: object) -> None:
+    """Reject unreviewed secret-scan exceptions or weaker detector settings."""
+    baseline = _mapping(baseline, "Secret baseline")
+    if baseline.get("version") != DETECT_SECRETS_VERSION:
+        raise WorkflowContractError(
+            f"Secret baseline must use detect-secrets {DETECT_SECRETS_VERSION}"
+        )
+    plugins = baseline.get("plugins_used")
+    if not isinstance(plugins, list) or any(not isinstance(item, dict) for item in plugins):
+        raise WorkflowContractError("Secret baseline plugins_used must contain mappings")
+    plugin_names = [item.get("name") for item in plugins]
+    if len(plugin_names) != len(set(plugin_names)):
+        raise WorkflowContractError("Secret baseline detector names must be unique")
+    if not REQUIRED_SECRET_DETECTORS.issubset(plugin_names):
+        raise WorkflowContractError(
+            "Secret baseline must retain AWS, GitHub, keyword, OpenAI and private-key detectors"
+        )
+    if DISABLED_ENTROPY_DETECTORS.intersection(plugin_names):
+        raise WorkflowContractError(
+            "Secret baseline must keep generic entropy detectors disabled for hash-heavy evidence"
+        )
+    results = _mapping(baseline.get("results"), "Secret baseline.results")
+    if set(results) != {"portfolio/agent-state.json"}:
+        raise WorkflowContractError(
+            "Secret baseline must contain only the reviewed agent-state documentation exception"
+        )
+    findings = results["portfolio/agent-state.json"]
+    if not isinstance(findings, list) or len(findings) != 1:
+        raise WorkflowContractError(
+            "Secret baseline must contain exactly one reviewed false positive"
+        )
+    finding = _mapping(findings[0], "Secret baseline reviewed finding")
+    for key, expected in REVIEWED_SECRET_FALSE_POSITIVE.items():
+        if finding.get(key) != expected:
+            raise WorkflowContractError(
+                "Secret baseline exception must remain the reviewed HF_TOKEN documentation false positive"
+            )
+    if not isinstance(finding.get("line_number"), int) or finding["line_number"] < 1:
+        raise WorkflowContractError("Secret baseline exception must retain a source line number")
+
 
 def validate_publish_workflow(workflow: object) -> None:
     """Raise WorkflowContractError when safe Hugging Face publishing drifts."""
@@ -435,6 +522,10 @@ def _load_yaml(path: Path) -> object:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+def _load_json(path: Path) -> object:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ci", type=Path, default=ROOT / ".github/workflows/ci.yml")
@@ -446,10 +537,14 @@ def main() -> int:
         type=Path,
         default=ROOT / ".github/workflows/publish-huggingface.yml",
     )
+    parser.add_argument(
+        "--secret-baseline", type=Path, default=ROOT / ".secrets.baseline"
+    )
     args = parser.parse_args()
     try:
         validate_ci_workflow(_load_yaml(args.ci))
         validate_security_workflow(_load_yaml(args.security))
+        validate_secret_baseline(_load_json(args.secret_baseline))
         validate_publish_workflow(_load_yaml(args.publish))
     except (OSError, UnicodeError, yaml.YAMLError, ValueError) as error:
         print(f"Workflow contract validation failed: {error}", file=sys.stderr)
@@ -457,7 +552,7 @@ def main() -> int:
     print(
         "Workflow contract valid: CI/Security triggers, weekly Security schedule, "
         "3 Python versions, 2 projects, 2 Docker contexts, provenance, Bandit, "
-        "dependency auditing and scoped Hugging Face publishing"
+        "dependency auditing, reviewed secret scanning and scoped Hugging Face publishing"
     )
     return 0
 

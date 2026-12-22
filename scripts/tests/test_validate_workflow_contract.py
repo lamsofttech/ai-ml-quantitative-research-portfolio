@@ -51,6 +51,9 @@ class WorkflowContractTests(unittest.TestCase):
         self.security = yaml.safe_load(
             (ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8")
         )
+        self.secret_baseline = json.loads(
+            (ROOT / ".secrets.baseline").read_text(encoding="utf-8")
+        )
         self.publish = yaml.safe_load(
             (ROOT / ".github/workflows/publish-huggingface.yml").read_text(
                 encoding="utf-8"
@@ -60,6 +63,7 @@ class WorkflowContractTests(unittest.TestCase):
     def test_repository_workflows_are_valid(self):
         MODULE.validate_ci_workflow(self.ci)
         MODULE.validate_security_workflow(self.security)
+        MODULE.validate_secret_baseline(self.secret_baseline)
         MODULE.validate_publish_workflow(self.publish)
 
     def test_publish_trigger_is_limited_to_main_and_deployment_paths(self):
@@ -408,6 +412,58 @@ class WorkflowContractTests(unittest.TestCase):
         audit["continue-on-error"] = True
         with self.assertRaisesRegex(ValueError, "step must remain a blocking gate"):
             MODULE.validate_security_workflow(self.security)
+
+    def test_secret_scan_must_pin_detect_secrets(self):
+        install = next(
+            step
+            for step in self.security["jobs"]["secret-scan"]["steps"]
+            if "pip install detect-secrets" in step.get("run", "")
+        )
+        install["run"] = "python -m pip install detect-secrets"
+        with self.assertRaisesRegex(ValueError, "detect-secrets==1.5.0"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_secret_scan_must_cover_tracked_files(self):
+        scan = next(
+            step
+            for step in self.security["jobs"]["secret-scan"]["steps"]
+            if "detect-secrets-hook" in step.get("run", "")
+        )
+        scan["run"] = "detect-secrets-hook --baseline .secrets.baseline"
+        with self.assertRaisesRegex(ValueError, "git ls-files -z"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_secret_scan_cannot_suppress_failures(self):
+        scan = next(
+            step
+            for step in self.security["jobs"]["secret-scan"]["steps"]
+            if "detect-secrets-hook" in step.get("run", "")
+        )
+        scan["continue-on-error"] = True
+        with self.assertRaisesRegex(ValueError, "step must remain a blocking gate"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_secret_baseline_cannot_add_exceptions(self):
+        self.secret_baseline["results"]["portfolio/agent-state.json"].append(
+            copy.deepcopy(
+                self.secret_baseline["results"]["portfolio/agent-state.json"][0]
+            )
+        )
+        with self.assertRaisesRegex(ValueError, "exactly one reviewed false positive"):
+            MODULE.validate_secret_baseline(self.secret_baseline)
+
+    def test_secret_baseline_exception_must_remain_reviewed_false_positive(self):
+        finding = self.secret_baseline["results"]["portfolio/agent-state.json"][0]
+        finding["is_secret"] = True
+        with self.assertRaisesRegex(ValueError, "reviewed HF_TOKEN documentation"):
+            MODULE.validate_secret_baseline(self.secret_baseline)
+
+    def test_secret_baseline_cannot_enable_generic_entropy_detectors(self):
+        self.secret_baseline["plugins_used"].append(
+            {"name": "HexHighEntropyString", "limit": 3.0}
+        )
+        with self.assertRaisesRegex(ValueError, "generic entropy detectors disabled"):
+            MODULE.validate_secret_baseline(self.secret_baseline)
 
     def test_cli_valid_in_normal_and_optimized_python(self):
         for flags in ([], ["-O"]):
