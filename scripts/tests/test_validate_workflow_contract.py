@@ -444,18 +444,19 @@ class WorkflowContractTests(unittest.TestCase):
             MODULE.validate_security_workflow(self.security)
 
     def test_secret_baseline_cannot_add_exceptions(self):
-        self.secret_baseline["results"]["portfolio/agent-state.json"].append(
-            copy.deepcopy(
-                self.secret_baseline["results"]["portfolio/agent-state.json"][0]
-            )
-        )
-        with self.assertRaisesRegex(ValueError, "exactly one reviewed false positive"):
+        self.secret_baseline["results"]["example.env"] = [
+            {"type": "Secret Keyword", "is_secret": False, "line_number": 1}
+        ]
+        with self.assertRaisesRegex(ValueError, "remain exception-free"):
             MODULE.validate_secret_baseline(self.secret_baseline)
 
-    def test_secret_baseline_exception_must_remain_reviewed_false_positive(self):
-        finding = self.secret_baseline["results"]["portfolio/agent-state.json"][0]
-        finding["is_secret"] = True
-        with self.assertRaisesRegex(ValueError, "reviewed HF_TOKEN documentation"):
+    def test_secret_baseline_must_retain_key_detectors(self):
+        self.secret_baseline["plugins_used"] = [
+            item
+            for item in self.secret_baseline["plugins_used"]
+            if item.get("name") != "GitHubTokenDetector"
+        ]
+        with self.assertRaisesRegex(ValueError, "retain AWS, GitHub"):
             MODULE.validate_secret_baseline(self.secret_baseline)
 
     def test_secret_baseline_cannot_enable_generic_entropy_detectors(self):

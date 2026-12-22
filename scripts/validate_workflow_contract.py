@@ -49,13 +49,6 @@ DISABLED_ENTROPY_DETECTORS = {
     "Base64HighEntropyString",
     "HexHighEntropyString",
 }
-REVIEWED_SECRET_FALSE_POSITIVE = {
-    "type": "Secret Keyword",
-    "filename": "portfolio/agent-state.json",
-    "hashed_secret": "d8c98ed2d4316037dcfabe8a999fd41452c6faf9",  # pragma: allowlist secret
-    "is_verified": False,
-    "is_secret": False,
-}
 PUBLISH_PATHS = [
     "spaces/portfolio-hub/**",
     "scripts/publish_huggingface.py",
@@ -392,23 +385,10 @@ def validate_secret_baseline(baseline: object) -> None:
             "Secret baseline must keep generic entropy detectors disabled for hash-heavy evidence"
         )
     results = _mapping(baseline.get("results"), "Secret baseline.results")
-    if set(results) != {"portfolio/agent-state.json"}:
+    if results:
         raise WorkflowContractError(
-            "Secret baseline must contain only the reviewed agent-state documentation exception"
+            "Secret baseline must remain exception-free; review candidates instead of suppressing them"
         )
-    findings = results["portfolio/agent-state.json"]
-    if not isinstance(findings, list) or len(findings) != 1:
-        raise WorkflowContractError(
-            "Secret baseline must contain exactly one reviewed false positive"
-        )
-    finding = _mapping(findings[0], "Secret baseline reviewed finding")
-    for key, expected in REVIEWED_SECRET_FALSE_POSITIVE.items():
-        if finding.get(key) != expected:
-            raise WorkflowContractError(
-                "Secret baseline exception must remain the reviewed HF_TOKEN documentation false positive"
-            )
-    if not isinstance(finding.get("line_number"), int) or finding["line_number"] < 1:
-        raise WorkflowContractError("Secret baseline exception must retain a source line number")
 
 
 def validate_publish_workflow(workflow: object) -> None:
@@ -552,7 +532,7 @@ def main() -> int:
     print(
         "Workflow contract valid: CI/Security triggers, weekly Security schedule, "
         "3 Python versions, 2 projects, 2 Docker contexts, provenance, Bandit, "
-        "dependency auditing, reviewed secret scanning and scoped Hugging Face publishing"
+        "dependency auditing, exception-free secret scanning and scoped Hugging Face publishing"
     )
     return 0
 
