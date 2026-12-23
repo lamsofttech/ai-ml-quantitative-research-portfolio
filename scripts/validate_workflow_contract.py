@@ -25,6 +25,12 @@ BANDIT_PATHS = [
     "scripts",
 ]
 WEEKLY_SECURITY_CRON = "23 14 * * 1"
+SECURITY_CHECKOUT_ACTION = (
+    "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+)
+SECURITY_SETUP_PYTHON_ACTION = (
+    "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
+)
 PIP_AUDIT_VERSION = "2.9.0"
 PIP_AUDIT_INSTALL_COMMAND = f"python -m pip install pip-audit=={PIP_AUDIT_VERSION}"
 PIP_AUDIT_COMMAND = (
@@ -282,8 +288,8 @@ def validate_security_workflow(workflow: object) -> None:
     jobs = _mapping(workflow.get("jobs"), "Security workflow.jobs")
     bandit = _mapping(jobs.get("bandit"), "Security workflow.jobs.bandit")
     steps = _steps(bandit, "Security workflow.jobs.bandit")
-    _require_action(steps, "actions/checkout@v4", "bandit job", bandit)
-    setup = _require_action(steps, "actions/setup-python@v5", "bandit job", bandit)
+    _require_action(steps, SECURITY_CHECKOUT_ACTION, "bandit job", bandit)
+    setup = _require_action(steps, SECURITY_SETUP_PYTHON_ACTION, "bandit job", bandit)
     if _mapping(setup.get("with"), "bandit setup-python.with").get("python-version") != "3.12":
         raise WorkflowContractError("bandit job must use Python 3.12")
     _require_command(steps, "python -m pip install bandit==1.9.4", "bandit job", bandit)
@@ -332,9 +338,9 @@ def validate_security_workflow(workflow: object) -> None:
             "dependency-audit matrix must cover Projects 01 and 02 independently"
         )
     audit_steps = _steps(audit, "Security workflow.jobs.dependency-audit")
-    _require_action(audit_steps, "actions/checkout@v4", "dependency-audit job", audit)
+    _require_action(audit_steps, SECURITY_CHECKOUT_ACTION, "dependency-audit job", audit)
     audit_setup = _require_action(
-        audit_steps, "actions/setup-python@v5", "dependency-audit job", audit
+        audit_steps, SECURITY_SETUP_PYTHON_ACTION, "dependency-audit job", audit
     )
     if _mapping(audit_setup.get("with"), "dependency-audit setup-python.with").get(
         "python-version"
@@ -347,9 +353,9 @@ def validate_security_workflow(workflow: object) -> None:
     if secret_scan.get("runs-on") != "ubuntu-latest":
         raise WorkflowContractError("secret-scan job must run on ubuntu-latest")
     secret_steps = _steps(secret_scan, "Security workflow.jobs.secret-scan")
-    _require_action(secret_steps, "actions/checkout@v4", "secret-scan job", secret_scan)
+    _require_action(secret_steps, SECURITY_CHECKOUT_ACTION, "secret-scan job", secret_scan)
     secret_setup = _require_action(
-        secret_steps, "actions/setup-python@v5", "secret-scan job", secret_scan
+        secret_steps, SECURITY_SETUP_PYTHON_ACTION, "secret-scan job", secret_scan
     )
     if _mapping(secret_setup.get("with"), "secret-scan setup-python.with").get(
         "python-version"

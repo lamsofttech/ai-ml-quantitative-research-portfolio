@@ -339,6 +339,26 @@ class WorkflowContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "production Projects 01/02"):
             MODULE.validate_security_workflow(security)
 
+    def test_security_checkout_must_use_immutable_commit(self):
+        checkout = next(
+            step
+            for step in self.security["jobs"]["bandit"]["steps"]
+            if str(step.get("uses", "")).startswith("actions/checkout@")
+        )
+        checkout["uses"] = "actions/checkout@v4"
+        with self.assertRaisesRegex(ValueError, "actions/checkout@[0-9a-f]{40}"):
+            MODULE.validate_security_workflow(self.security)
+
+    def test_security_setup_python_must_use_immutable_commit(self):
+        setup = next(
+            step
+            for step in self.security["jobs"]["secret-scan"]["steps"]
+            if str(step.get("uses", "")).startswith("actions/setup-python@")
+        )
+        setup["uses"] = "actions/setup-python@v5"
+        with self.assertRaisesRegex(ValueError, "actions/setup-python@[0-9a-f]{40}"):
+            MODULE.validate_security_workflow(self.security)
+
     def test_lower_bandit_threshold_fails(self):
         scan = next(
             step for step in self.security["jobs"]["bandit"]["steps"]
