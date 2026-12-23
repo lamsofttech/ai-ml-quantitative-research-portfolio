@@ -1,6 +1,7 @@
 """Validate the repository's CI, security and deployment workflow contracts."""
 
 import argparse
+import json
 import shlex
 import sys
 from pathlib import Path
@@ -24,12 +25,44 @@ BANDIT_PATHS = [
     "scripts",
 ]
 WEEKLY_SECURITY_CRON = "23 14 * * 1"
+SECURITY_CHECKOUT_ACTION = (
+    "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+)
+SECURITY_SETUP_PYTHON_ACTION = (
+    "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
+)
+PIP_AUDIT_VERSION = "2.9.0"
+PIP_AUDIT_INSTALL_COMMAND = f"python -m pip install pip-audit=={PIP_AUDIT_VERSION}"
+PIP_AUDIT_COMMAND = (
+    'python -m pip_audit --strict --progress-spinner off "${{ matrix.project }}"'
+)
+DETECT_SECRETS_VERSION = "1.5.0"
+DETECT_SECRETS_INSTALL_COMMAND = (
+    f"python -m pip install detect-secrets=={DETECT_SECRETS_VERSION}"
+)
+DETECT_SECRETS_SCAN_COMMAND = (
+    "git ls-files -z | xargs -0 -r detect-secrets-hook "
+    "--baseline .secrets.baseline --no-verify --"
+)
+REQUIRED_SECRET_DETECTORS = {
+    "AWSKeyDetector",
+    "GitHubTokenDetector",
+    "KeywordDetector",
+    "OpenAIDetector",
+    "PrivateKeyDetector",
+}
+DISABLED_ENTROPY_DETECTORS = {
+    "Base64HighEntropyString",
+    "HexHighEntropyString",
+}
 PUBLISH_PATHS = [
     "spaces/portfolio-hub/**",
     "scripts/publish_huggingface.py",
     ".github/workflows/publish-huggingface.yml",
 ]
 EXPECTED_HF_ENV_VALUE = "${{ secrets.HF_TOKEN }}"
+EXPECTED_RECEIPT_ENV_VALUE = "${{ steps.publish.outputs.deployment_receipt }}"
+EXPECTED_GITHUB_SHA_VALUE = "${{ github.sha }}"
 PUBLISH_INSTALL_COMMAND = (
     'python -m pip install -e "projects/01-numerical-methods[dev]" '
     '-e "projects/02-monte-carlo-option-pricing[dev]" "huggingface_hub>=0.36,<2"'
@@ -43,6 +76,25 @@ PUBLISH_CREDENTIAL_COMMAND = (
     'if [ -z "$HF_TOKEN" ]; then '
     'echo "::error::Add the HF_TOKEN repository Actions secret with write access to '
     'the portfolio Space." exit 1 fi'
+)
+PUBLISH_RECEIPT_SUMMARY_COMMAND = (
+    'if [ -z "$DEPLOYMENT_RECEIPT" ]; then '
+    'echo "::error::Deployment receipt output is missing." '
+    "exit 1 "
+    "fi "
+    "if ! python scripts/publish_huggingface.py --validate-receipt; then "
+    'echo "::error::Deployment receipt failed schema validation." '
+    "exit 1 "
+    "fi "
+    "{ "
+    "echo '## Hugging Face deployment receipt' "
+    "echo "
+    "echo '```json' "
+    'echo "$DEPLOYMENT_RECEIPT" '
+    "echo '```' "
+    "echo "
+    "echo 'Upload receipt only; Space build and runtime require separate verification.' "
+    '} >> "$GITHUB_STEP_SUMMARY"'
 )
 
 
@@ -229,15 +281,15 @@ def validate_ci_workflow(workflow: object) -> None:
 
 
 def validate_security_workflow(workflow: object) -> None:
-    """Raise WorkflowContractError when required Bandit coverage is missing."""
+    """Raise WorkflowContractError when required security coverage is missing."""
     workflow = _mapping(workflow, "Security workflow")
     _require_triggers(workflow, "Security workflow", weekly_security=True)
     _require_read_only_permissions(workflow, "Security workflow")
     jobs = _mapping(workflow.get("jobs"), "Security workflow.jobs")
     bandit = _mapping(jobs.get("bandit"), "Security workflow.jobs.bandit")
     steps = _steps(bandit, "Security workflow.jobs.bandit")
-    _require_action(steps, "actions/checkout@v4", "bandit job", bandit)
-    setup = _require_action(steps, "actions/setup-python@v5", "bandit job", bandit)
+    _require_action(steps, SECURITY_CHECKOUT_ACTION, "bandit job", bandit)
+    setup = _require_action(steps, SECURITY_SETUP_PYTHON_ACTION, "bandit job", bandit)
     if _mapping(setup.get("with"), "bandit setup-python.with").get("python-version") != "3.12":
         raise WorkflowContractError("bandit job must use Python 3.12")
     _require_command(steps, "python -m pip install bandit==1.9.4", "bandit job", bandit)
@@ -267,6 +319,81 @@ def validate_security_workflow(workflow: object) -> None:
         raise WorkflowContractError(
             "bandit scan must cover production Projects 01/02, apps, Space and scripts; "
             "exclude scripts/tests; and fail at medium severity"
+        )
+
+    audit = _mapping(
+        jobs.get("dependency-audit"), "Security workflow.jobs.dependency-audit"
+    )
+    if audit.get("runs-on") != "ubuntu-latest":
+        raise WorkflowContractError("dependency-audit job must run on ubuntu-latest")
+    audit_strategy = _mapping(audit.get("strategy"), "dependency-audit job.strategy")
+    if audit_strategy.get("fail-fast") is not False:
+        raise WorkflowContractError("dependency-audit job.strategy.fail-fast must be false")
+    audit_matrix = _mapping(
+        audit_strategy.get("matrix"), "dependency-audit job.strategy.matrix"
+    )
+    _reject_matrix_exclusions(audit_matrix, "dependency-audit matrix")
+    if set(audit_matrix) != {"project"} or set(audit_matrix.get("project", [])) != PROJECTS:
+        raise WorkflowContractError(
+            "dependency-audit matrix must cover Projects 01 and 02 independently"
+        )
+    audit_steps = _steps(audit, "Security workflow.jobs.dependency-audit")
+    _require_action(audit_steps, SECURITY_CHECKOUT_ACTION, "dependency-audit job", audit)
+    audit_setup = _require_action(
+        audit_steps, SECURITY_SETUP_PYTHON_ACTION, "dependency-audit job", audit
+    )
+    if _mapping(audit_setup.get("with"), "dependency-audit setup-python.with").get(
+        "python-version"
+    ) != "3.12":
+        raise WorkflowContractError("dependency-audit job must use Python 3.12")
+    _require_command(audit_steps, PIP_AUDIT_INSTALL_COMMAND, "dependency-audit job", audit)
+    _require_command(audit_steps, PIP_AUDIT_COMMAND, "dependency-audit job", audit)
+
+    secret_scan = _mapping(jobs.get("secret-scan"), "Security workflow.jobs.secret-scan")
+    if secret_scan.get("runs-on") != "ubuntu-latest":
+        raise WorkflowContractError("secret-scan job must run on ubuntu-latest")
+    secret_steps = _steps(secret_scan, "Security workflow.jobs.secret-scan")
+    _require_action(secret_steps, SECURITY_CHECKOUT_ACTION, "secret-scan job", secret_scan)
+    secret_setup = _require_action(
+        secret_steps, SECURITY_SETUP_PYTHON_ACTION, "secret-scan job", secret_scan
+    )
+    if _mapping(secret_setup.get("with"), "secret-scan setup-python.with").get(
+        "python-version"
+    ) != "3.12":
+        raise WorkflowContractError("secret-scan job must use Python 3.12")
+    _require_command(
+        secret_steps, DETECT_SECRETS_INSTALL_COMMAND, "secret-scan job", secret_scan
+    )
+    _require_command(
+        secret_steps, DETECT_SECRETS_SCAN_COMMAND, "secret-scan job", secret_scan
+    )
+
+
+def validate_secret_baseline(baseline: object) -> None:
+    """Reject unreviewed secret-scan exceptions or weaker detector settings."""
+    baseline = _mapping(baseline, "Secret baseline")
+    if baseline.get("version") != DETECT_SECRETS_VERSION:
+        raise WorkflowContractError(
+            f"Secret baseline must use detect-secrets {DETECT_SECRETS_VERSION}"
+        )
+    plugins = baseline.get("plugins_used")
+    if not isinstance(plugins, list) or any(not isinstance(item, dict) for item in plugins):
+        raise WorkflowContractError("Secret baseline plugins_used must contain mappings")
+    plugin_names = [item.get("name") for item in plugins]
+    if len(plugin_names) != len(set(plugin_names)):
+        raise WorkflowContractError("Secret baseline detector names must be unique")
+    if not REQUIRED_SECRET_DETECTORS.issubset(plugin_names):
+        raise WorkflowContractError(
+            "Secret baseline must retain AWS, GitHub, keyword, OpenAI and private-key detectors"
+        )
+    if DISABLED_ENTROPY_DETECTORS.intersection(plugin_names):
+        raise WorkflowContractError(
+            "Secret baseline must keep generic entropy detectors disabled for hash-heavy evidence"
+        )
+    results = _mapping(baseline.get("results"), "Secret baseline.results")
+    if results:
+        raise WorkflowContractError(
+            "Secret baseline must remain exception-free; review candidates instead of suppressing them"
         )
 
 
@@ -322,6 +449,9 @@ def validate_publish_workflow(workflow: object) -> None:
     upload_index, upload = _named_step(
         steps, "Publish Space source", "publish upload", publish
     )
+    receipt_index, receipt = _named_step(
+        steps, "Record deployment receipt", "publish receipt summary", publish
+    )
     if not (
         steps.index(checkout)
         < steps.index(setup)
@@ -329,9 +459,20 @@ def validate_publish_workflow(workflow: object) -> None:
         < install_index
         < validate_index
         < upload_index
+        < receipt_index
     ):
         raise WorkflowContractError(
-            f"{label} must check credentials and validate both projects before upload"
+            f"{label} must validate both projects before upload and record its receipt after upload"
+        )
+
+    if upload.get("id") != "publish":
+        raise WorkflowContractError("publish upload must retain id: publish for receipt output")
+    if _mapping(receipt.get("env"), "publish receipt summary.env") != {
+        "DEPLOYMENT_RECEIPT": EXPECTED_RECEIPT_ENV_VALUE,
+        "EXPECTED_GITHUB_SHA": EXPECTED_GITHUB_SHA_VALUE,
+    }:
+        raise WorkflowContractError(
+            "publish receipt summary must receive only the upload receipt and workflow GitHub SHA"
         )
 
     for step, step_label in ((credential, "credential check"), (upload, "upload")):
@@ -356,15 +497,19 @@ def validate_publish_workflow(workflow: object) -> None:
         (install, PUBLISH_INSTALL_COMMAND, "publish install"),
         (validate, PUBLISH_VALIDATE_COMMAND, "publish validation"),
         (upload, "python scripts/publish_huggingface.py", "publish upload"),
+        (receipt, PUBLISH_RECEIPT_SUMMARY_COMMAND, "publish receipt summary"),
     )
     for step, expected, step_label in expected_commands:
         command = step.get("run")
         if not isinstance(command, str) or " ".join(command.split()) != expected:
             raise WorkflowContractError(f"{step_label} must run: {expected}")
 
-
 def _load_yaml(path: Path) -> object:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def _load_json(path: Path) -> object:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def main() -> int:
@@ -378,18 +523,22 @@ def main() -> int:
         type=Path,
         default=ROOT / ".github/workflows/publish-huggingface.yml",
     )
+    parser.add_argument(
+        "--secret-baseline", type=Path, default=ROOT / ".secrets.baseline"
+    )
     args = parser.parse_args()
     try:
         validate_ci_workflow(_load_yaml(args.ci))
         validate_security_workflow(_load_yaml(args.security))
+        validate_secret_baseline(_load_json(args.secret_baseline))
         validate_publish_workflow(_load_yaml(args.publish))
     except (OSError, UnicodeError, yaml.YAMLError, ValueError) as error:
         print(f"Workflow contract validation failed: {error}", file=sys.stderr)
         return 2
     print(
         "Workflow contract valid: CI/Security triggers, weekly Security schedule, "
-        "3 Python versions, 2 projects, 2 Docker contexts, provenance, Bandit and "
-        "scoped Hugging Face publishing"
+        "3 Python versions, 2 projects, 2 Docker contexts, provenance, Bandit, "
+        "dependency auditing, exception-free secret scanning and scoped Hugging Face publishing"
     )
     return 0
 
